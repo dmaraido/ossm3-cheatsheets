@@ -13,8 +13,8 @@
     --data:#00a888;    --data-t:#e9f9f0;
     --obs:#f47230;     --obs-t:#fdf2e7;     --obs-ink:#a63c00;
     --warn:#fbb315;    --warn-t:#fdf3d8;    --bad:#dc3c3d;       --good:#0aac23;
-    --mode-install:#257de0; --mode-install-t:#eaf3fe; --mode-install-ink:#1757ac;
-    --mode-upgrade:#fbb315; --mode-upgrade-t:#fdf3d8; --mode-upgrade-ink:#241c00;
+    --mode-install:#257de0; --mode-install-t:#eaf3fe; --mode-install-ink:#1757ac; --mode-install-chip:#ffffff;
+    --mode-upgrade:#1b56a8; --mode-upgrade-t:#e2e9f5; --mode-upgrade-ink:#ffffff;
   }
   :root[data-theme="dark"]{ color-scheme:dark;
     --plane:#0b0b0b; --surface:#191919; --ink:#efefef; --ink-2:#9c9c9c;
@@ -23,8 +23,8 @@
     --data:#00a888;    --data-t:#12312a;
     --obs:#e76624;     --obs-t:#33231a;     --obs-ink:#f2a679;
     --warn:#fbb315;    --warn-t:#2b2410;    --bad:#eb6263;       --good:#0aac23;
-    --mode-install:#338ced; --mode-install-t:#16283c; --mode-install-ink:#8fc2f5;
-    --mode-upgrade:#fbb315; --mode-upgrade-t:#2b2410; --mode-upgrade-ink:#241c00;
+    --mode-install:#338ced; --mode-install-t:#16283c; --mode-install-ink:#8fc2f5; --mode-install-chip:#ffffff;
+    --mode-upgrade:#1f66b3; --mode-upgrade-t:#16212e; --mode-upgrade-ink:#ffffff;
   }
   @media (prefers-color-scheme: dark){
     :root:not([data-theme="light"]){ color-scheme:dark;
@@ -34,8 +34,8 @@
       --data:#00a888;    --data-t:#12312a;
       --obs:#e76624;     --obs-t:#33231a;     --obs-ink:#f2a679;
       --warn:#fbb315;    --warn-t:#2b2410;    --bad:#eb6263;       --good:#0aac23;
-      --mode-install:#338ced; --mode-install-t:#16283c; --mode-install-ink:#8fc2f5;
-      --mode-upgrade:#fbb315; --mode-upgrade-t:#2b2410; --mode-upgrade-ink:#241c00;
+      --mode-install:#338ced; --mode-install-t:#16283c; --mode-install-ink:#8fc2f5; --mode-install-chip:#ffffff;
+      --mode-upgrade:#1f66b3; --mode-upgrade-t:#16212e; --mode-upgrade-ink:#ffffff;
     }
   }
   *{box-sizing:border-box}
@@ -62,7 +62,7 @@
     border-radius:10px;padding:8px 10px;font-size:11px;position:relative}
   .step b{display:block;font-size:12px;margin-bottom:2px}
   .step .n{position:absolute;top:-9px;left:-9px;width:20px;height:20px;border-radius:50%;
-    background:var(--mode-install);color:#fff;font-size:10.5px;font-weight:700;
+    background:var(--mode-install);color:var(--mode-install-chip);font-size:10.5px;font-weight:700;
     display:flex;align-items:center;justify-content:center}
   .step small{color:var(--ink-2);font-size:9.5px}
   .pularrow{color:var(--ink-2);align-self:center;font-size:14px}
@@ -85,6 +85,8 @@
   .vstep div{font-size:11.5px;overflow-wrap:anywhere}
   .vstep small{color:var(--ink-2);font-size:9.5px;display:block}
   .vstep small a{color:var(--control-ink);font-weight:700;text-decoration:none}
+  .step small a{color:var(--mode-install-ink);font-weight:700;text-decoration:none}
+  .step small a:hover{text-decoration:underline}
   .vstep small a:hover{text-decoration:underline}
   .card-sub{font-size:10.5px;color:var(--ink-2);margin:-6px 0 12px 13px}
   .upg{display:grid;grid-template-columns:1fr 1fr;gap:10px}
@@ -118,9 +120,9 @@
   body[data-mode="ambient"] .only-sidecar{display:none}
   body[data-mode="ambient"] .only-ambient{display:revert}
   body[data-mode="ambient"] .upg{grid-template-columns:1fr}
-  body[data-mode="ambient"]{--mode-install:#6f769e;--mode-install-t:#eceef4;--mode-install-ink:#474e70;--mode-upgrade:#637f6c;--mode-upgrade-t:#e9efeb;--mode-upgrade-ink:#ffffff}
-  :root[data-theme="dark"] body[data-mode="ambient"]{--mode-install:#828bb4;--mode-install-t:#1e2230;--mode-install-ink:#b6bdd9;--mode-upgrade:#7e9a86;--mode-upgrade-t:#1d2620;--mode-upgrade-ink:#101f17}
-  @media (prefers-color-scheme: dark){:root:not([data-theme="light"]) body[data-mode="ambient"]{--mode-install:#828bb4;--mode-install-t:#1e2230;--mode-install-ink:#b6bdd9;--mode-upgrade:#7e9a86;--mode-upgrade-t:#1d2620;--mode-upgrade-ink:#101f17}}
+  body[data-mode="ambient"]{--mode-install:#00a888;--mode-install-t:#e9f9f0;--mode-install-ink:#0b5c48;--mode-install-chip:#05332a;--mode-upgrade:#007a63;--mode-upgrade-t:#e2f0ec;--mode-upgrade-ink:#ffffff}
+  :root[data-theme="dark"] body[data-mode="ambient"]{--mode-install:#00a888;--mode-install-t:#12312a;--mode-install-ink:#7fe0c3;--mode-install-chip:#05332a;--mode-upgrade:#0f8a73;--mode-upgrade-t:#14261f;--mode-upgrade-ink:#ffffff}
+  @media (prefers-color-scheme: dark){:root:not([data-theme="light"]) body[data-mode="ambient"]{--mode-install:#00a888;--mode-install-t:#12312a;--mode-install-ink:#7fe0c3;--mode-install-chip:#05332a;--mode-upgrade:#0f8a73;--mode-upgrade-t:#14261f;--mode-upgrade-ink:#ffffff}}
 
   .tile-yaml{margin-top:12px;border-top:1px dashed var(--ink-2);padding-top:8px}
   .tile-yaml summary{list-style:none;cursor:pointer;font-size:9px;letter-spacing:1.4px;font-weight:750;color:var(--control-ink);user-select:none}
@@ -159,6 +161,7 @@
   .topicnav select option{color:#191919;background:#ffffff}
 
   .prevnext{display:flex;justify-content:space-between;gap:10px;margin-top:12px}
+  .prevnext.top{margin:0 0 14px}
   .pn{display:flex;flex-direction:column;gap:1px;text-decoration:none;
     border:1px solid var(--ring);background:var(--surface);color:var(--ink);
     border-radius:10px;padding:6px 12px;transition:border-color .15s}
@@ -182,6 +185,10 @@
 </header>
 
 <main>
+  <nav class="prevnext top" aria-label="Series navigation">
+    <a class="pn" href="../architecture/architecture.html"><span class="pn-dir">← PREV</span><span class="pn-name">Architecture</span></a>
+    <a class="pn pn-next" href="../sidecar-vs-ambient/sidecar-vs-ambient.html"><span class="pn-dir">NEXT →</span><span class="pn-name">Sidecar vs ambient</span></a>
+  </nav>
   <div class="mode-toggle" role="group" aria-label="Mesh mode">
     <button class="mode-btn is-active" data-mode="sidecar" aria-pressed="true">Sidecar<small>Injected proxies · InPlace or RevisionBased · default</small></button>
     <button class="mode-btn" data-mode="ambient" aria-pressed="false">Ambient<small>Node-level ztunnel, no sidecars · GA in SM 3.2 · InPlace only</small></button>
@@ -202,7 +209,7 @@
         <div class="pularrow">→</div>
         <div class="step"><span class="n">4</span><b>Control plane up</b><small><span class="only-sidecar">Operator creates <code>IstioRevision</code>; CNI DaemonSet on <b>every</b> node</span><span class="only-ambient">Operator creates <code>IstioRevision</code>; CNI and ZTunnel DaemonSets on <b>every</b> node</span></small></div>
         <div class="pularrow">→</div>
-        <div class="step"><span class="n">5</span><b>Label ns</b><small><span class="only-sidecar"><code>istio.io/rev=&lt;rev&gt;</code> · or <code>istio-injection=enabled</code> for an InPlace revision named <code>default</code><br>With <code>discoverySelectors</code>: namespaces with workloads also need the selector label (docs use <code>istio-discovery=enabled</code>); same label on <code>istio-system</code> (+ <code>istio-cni</code>/<code>ztunnel</code> in ambient)</span><span class="only-ambient"><code>istio.io/dataplane-mode=ambient</code> · no injection label; pods stay sidecar-free<br>With <code>discoverySelectors</code>: workload namespaces need the selector label too (docs use <code>istio-discovery=enabled</code>); same label on <code>istio-system</code>, <code>istio-cni</code> and <code>ztunnel</code></span></small></div>
+        <div class="step"><span class="n">5</span><b>Label ns</b><small><span class="only-sidecar"><code>istio.io/rev=&lt;rev&gt;</code> · or <code>istio-injection=enabled</code> for an InPlace revision named <code>default</code><br>With <code>discoverySelectors</code>: namespaces with workloads also need the selector label (docs use <code>istio-discovery=enabled</code>); same label on <code>istio-system</code> (+ <code>istio-cni</code>/<code>ztunnel</code> in ambient) · <a href="https://docs.redhat.com/en/documentation/red_hat_openshift_service_mesh/3.5/configure-ossm_scoping_service_mesh_with_discoveryselectors" target="_blank" rel="noopener">Docs: discovery selectors</a></span><span class="only-ambient"><code>istio.io/dataplane-mode=ambient</code> · no injection label; pods stay sidecar-free<br>With <code>discoverySelectors</code>: workload namespaces need the selector label too (docs use <code>istio-discovery=enabled</code>); same label on <code>istio-system</code>, <code>istio-cni</code> and <code>ztunnel</code> · <a href="https://docs.redhat.com/en/documentation/red_hat_openshift_service_mesh/3.5/configure-ossm_scoping_service_mesh_with_discoveryselectors" target="_blank" rel="noopener">Docs: discovery selectors</a></span></small></div>
         <div class="pularrow">→</div>
         <div class="step"><span class="n">6</span><b>Verify</b><small><span class="only-sidecar"><code>oc get istio</code> → Healthy · <code>istioctl proxy-status</code> → all SYNCED</span><span class="only-ambient"><code>oc get istio,istiocni,ztunnel</code> → Healthy · <code>istioctl proxy-status</code> → all SYNCED</span></small></div>
       </div>

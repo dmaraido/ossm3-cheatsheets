@@ -98,6 +98,16 @@
     border:1px solid currentColor;border-radius:8px;padding:6px 8px;font-size:12px;
     opacity:.92;max-width:190px;font-family:inherit}
   .topicnav select option{color:#191919;background:#ffffff}
+  .prevnext{display:flex;justify-content:space-between;gap:10px;margin-top:12px}
+  .prevnext.top{margin:0 0 14px}
+  .pn{display:flex;flex-direction:column;gap:1px;text-decoration:none;
+    border:1px solid var(--ring);background:var(--surface);color:var(--ink);
+    border-radius:10px;padding:6px 12px;transition:border-color .15s}
+  .pn:hover{border-color:var(--control)}
+  .pn-dir{font-size:8.5px;letter-spacing:1.4px;color:var(--ink-2);font-weight:750}
+  .pn-name{font-size:11.5px}
+  .pn-next{text-align:right}
+  .pn-disabled{opacity:.45;pointer-events:none}
 </style>
 </head>
 <body>
@@ -114,6 +124,10 @@
 </header>
 
 <main>
+  <nav class="prevnext top" aria-label="Series navigation">
+    <a class="pn" href="../sidecar-vs-ambient/sidecar-vs-ambient.html"><span class="pn-dir">← PREVIOUS</span><span class="pn-name">Sidecar vs ambient</span></a>
+    <a class="pn pn-next" href="../observability-tracing/observability-tracing.html"><span class="pn-dir">NEXT →</span><span class="pn-name">Observability &amp; tracing</span></a>
+  </nav>
   <!-- ============ pipeline diagram ============ -->
   <section class="card">
     <h2>Watch → debounce → push → ack</h2>
@@ -210,6 +224,10 @@
     </div>
     <p class="foot-note">DRAFT v0 · tune in dedicated session. Debounce timers, incremental-EDS behavior and debug log syntax differ across Istio/SM3 minors: verify against your version's config reference. <code>proxy-status</code> is the single highest-signal command on this page.</p>
   </footer>
+  <nav class="prevnext" aria-label="Series navigation">
+    <a class="pn" href="../sidecar-vs-ambient/sidecar-vs-ambient.html"><span class="pn-dir">← PREVIOUS</span><span class="pn-name">Sidecar vs ambient</span></a>
+    <a class="pn pn-next" href="../observability-tracing/observability-tracing.html"><span class="pn-dir">NEXT →</span><span class="pn-name">Observability &amp; tracing</span></a>
+  </nav>
 </main>
 
 <script>

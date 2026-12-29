@@ -172,6 +172,7 @@
   .topicnav select option{color:#191919;background:#ffffff}
 
   .prevnext{display:flex;justify-content:space-between;gap:10px;margin-top:12px}
+  .prevnext.top{margin:0 0 14px}
   .pn{display:flex;flex-direction:column;gap:1px;text-decoration:none;
     border:1px solid var(--ring);background:var(--surface);color:var(--ink);
     border-radius:10px;padding:6px 12px;transition:border-color .15s}
@@ -195,6 +196,11 @@
 </header>
 
 <main>
+  <!-- ============ prev / next topic ============ -->
+  <nav class="prevnext top" aria-label="Series navigation">
+    <a class="pn" href="../index.html"><span class="pn-dir">← PREVIOUS</span><span class="pn-name">⌂ All topics</span></a>
+    <a class="pn pn-next" href="../install-upgrade/install-upgrade.html"><span class="pn-dir">NEXT →</span><span class="pn-name">Install &amp; upgrade</span></a>
+  </nav>
   <!-- legend / highlighter -->
   <div class="legend" role="toolbar" aria-label="Highlight layer">
     <button aria-pressed="false" data-f="lifecycle"><span class="dot" style="--c:var(--life)"></span>Lifecycle</button>

@@ -18,6 +18,7 @@ Render-check: `google-chrome --headless=new --window-size=1400,1050 --screenshot
 Series conventions (clone `architecture/architecture.html` shell):
 - CSS custom properties, light+dark (prefers-color-scheme + `[data-theme]` toggle button)
 - header band + CHEATSHEET badge + ◐ theme button
+- prev/next topic pagination at TOP and BOTTOM of every page (index: PREV disabled "Start of series"); order: Architecture → Install & upgrade → Sidecar vs ambient → xDS → Observability & tracing → Request flows → ⌂ All topics
 - single file, no external assets, no frameworks
 - footer: "PORTS WORTH MEMORIZING" chips + DRAFT v0 caveat note
 - caveats: SM3 details (ambient status, Gateway API, metric names, CR apiVersions) change per minor: verify against docs for the target version before publishing

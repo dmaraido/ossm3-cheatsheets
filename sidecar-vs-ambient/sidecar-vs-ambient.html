@@ -99,6 +99,16 @@
     border:1px solid currentColor;border-radius:8px;padding:6px 8px;font-size:12px;
     opacity:.92;max-width:190px;font-family:inherit}
   .topicnav select option{color:#191919;background:#ffffff}
+  .prevnext{display:flex;justify-content:space-between;gap:10px;margin-top:12px}
+  .prevnext.top{margin:0 0 14px}
+  .pn{display:flex;flex-direction:column;gap:1px;text-decoration:none;
+    border:1px solid var(--ring);background:var(--surface);color:var(--ink);
+    border-radius:10px;padding:6px 12px;transition:border-color .15s}
+  .pn:hover{border-color:var(--control)}
+  .pn-dir{font-size:8.5px;letter-spacing:1.4px;color:var(--ink-2);font-weight:750}
+  .pn-name{font-size:11.5px}
+  .pn-next{text-align:right}
+  .pn-disabled{opacity:.45;pointer-events:none}
 </style>
 </head>
 <body>
@@ -115,6 +125,10 @@
 </header>
 
 <main>
+  <nav class="prevnext top" aria-label="Series navigation">
+    <a class="pn" href="../install-upgrade/install-upgrade.html"><span class="pn-dir">← PREVIOUS</span><span class="pn-name">Install &amp; upgrade</span></a>
+    <a class="pn pn-next" href="../xds/xds.html"><span class="pn-dir">NEXT →</span><span class="pn-name">xDS: the push pipeline</span></a>
+  </nav>
   <!-- ============ the two paths ============ -->
   <section class="card">
     <h2>Same request · two paths</h2>
@@ -233,6 +247,10 @@
     </div>
     <p class="foot-note">DRAFT v0 · tune in dedicated session. Ambient GA status verified vs SM3.2/3.3 feature support tables (ambient core GA since SM3.2; SM3.1 = TP, SM3.0 = DP). Note: 3.2/3.3 install-chapter prose still says "remains a Technology Preview feature", stale vs the tables. OCP 4.19+ required. Table cells simplified: real selection depends on policy granularity, not only cost.</p>
   </footer>
+  <nav class="prevnext" aria-label="Series navigation">
+    <a class="pn" href="../install-upgrade/install-upgrade.html"><span class="pn-dir">← PREVIOUS</span><span class="pn-name">Install &amp; upgrade</span></a>
+    <a class="pn pn-next" href="../xds/xds.html"><span class="pn-dir">NEXT →</span><span class="pn-name">xDS: the push pipeline</span></a>
+  </nav>
 </main>
 
 <script>

@@ -87,6 +87,16 @@
     border:1px solid currentColor;border-radius:8px;padding:6px 8px;font-size:12px;
     opacity:.92;max-width:190px;font-family:inherit}
   .topicnav select option{color:#191919;background:#ffffff}
+  .prevnext{display:flex;justify-content:space-between;gap:10px;margin-top:12px}
+  .prevnext.top{margin:0 0 14px}
+  .pn{display:flex;flex-direction:column;gap:1px;text-decoration:none;
+    border:1px solid var(--ring);background:var(--surface);color:var(--ink);
+    border-radius:10px;padding:6px 12px;transition:border-color .15s}
+  .pn:hover{border-color:var(--control)}
+  .pn-dir{font-size:8.5px;letter-spacing:1.4px;color:var(--ink-2);font-weight:750}
+  .pn-name{font-size:11.5px}
+  .pn-next{text-align:right}
+  .pn-disabled{opacity:.45;pointer-events:none}
 </style>
 </head>
 <body>
@@ -103,6 +113,10 @@
 </header>
 
 <main>
+  <nav class="prevnext top" aria-label="Series navigation">
+    <a class="pn" href="../observability-tracing/observability-tracing.html"><span class="pn-dir">← PREVIOUS</span><span class="pn-name">Observability &amp; tracing</span></a>
+    <a class="pn pn-next" href="../index.html"><span class="pn-dir">NEXT →</span><span class="pn-name">⌂ All topics</span></a>
+  </nav>
   <div class="flows">
 
     <!-- 1 · L4 passthrough -->
@@ -231,6 +245,10 @@
     <h2>How to practice</h2>
     <p class="foot-note" style="margin-top:0">Apply flows in order on a test namespace, one at a time: inject pods → confirm flow 1 on Kiali → add DR/VS subsets (flow 2) → flip weights while watching <code>istio_requests_total</code> split → add flow 3 timeout → inject flow 4 fault and see retries absorb it → lock down with flow 7 last (it blocks everything). All diagrams are sidecar-mode; ambient equivalents differ at L4 (ztunnel) and only for L7 via waypoints. DRAFT v0 · tune in dedicated session · verify object fields against your SM3.x reference docs.</p>
   </footer>
+  <nav class="prevnext" aria-label="Series navigation">
+    <a class="pn" href="../observability-tracing/observability-tracing.html"><span class="pn-dir">← PREVIOUS</span><span class="pn-name">Observability &amp; tracing</span></a>
+    <a class="pn pn-next" href="../index.html"><span class="pn-dir">NEXT →</span><span class="pn-name">⌂ All topics</span></a>
+  </nav>
 </main>
 
 <script>
