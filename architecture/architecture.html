@@ -1,0 +1,500 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>OSSM 3: architecture at a glance</title>
+<style>
+  :root{
+    --plane:#f9f9f9; --surface:#ffffff; --ink:#191919; --ink-2:#666666;
+    --hairline:#e7e7e7; --ring:rgba(11,11,11,.10);
+    --control:#257de0; --control-t:#eaf3fe; --control-ink:#1757ac;
+    --data:#00a888;    --data-t:#e9f9f0;
+    --obs:#f47230;     --obs-t:#fdf2e7;     --obs-ink:#a63c00;
+    --amb:#6a4ce2;     --amb-t:#f4f2fe;     --amb-ink:#4b32a8;
+    --life:#dc2626;    --life-t:#fdecec;    --life-ink:#991b1b;
+    --good:#0aac23;
+  }
+  :root[data-theme="dark"]{ color-scheme:dark;
+    --plane:#0b0b0b; --surface:#191919; --ink:#efefef; --ink-2:#9c9c9c;
+    --hairline:#303030; --ring:rgba(255,255,255,.12);
+    --control:#338ced; --control-t:#16283c; --control-ink:#8fc2f5;
+    --data:#00a888;    --data-t:#12312a;
+    --obs:#e76624;     --obs-t:#33231a;     --obs-ink:#f2a679;
+    --amb:#9887ef;     --amb-t:#241f3d;     --amb-ink:#c3b8f7;
+    --life:#f87171;    --life-t:#361b1b;    --life-ink:#fca5a5;
+    --good:#0aac23;
+  }
+  @media (prefers-color-scheme: dark){
+    :root:not([data-theme="light"]){ color-scheme:dark;
+      --plane:#0b0b0b; --surface:#191919; --ink:#efefef; --ink-2:#9c9c9c;
+      --hairline:#303030; --ring:rgba(255,255,255,.12);
+      --control:#338ced; --control-t:#16283c; --control-ink:#8fc2f5;
+      --data:#00a888;    --data-t:#12312a;
+      --obs:#e76624;     --obs-t:#33231a;     --obs-ink:#f2a679;
+      --amb:#9887ef;     --amb-t:#241f3d;     --amb-ink:#c3b8f7;
+      --life:#f87171;    --life-t:#361b1b;    --life-ink:#fca5a5;
+    }
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--plane);color:var(--ink);
+       font-family:system-ui,-apple-system,"Segoe UI",sans-serif;line-height:1.45}
+  code,.mono{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:.92em}
+
+  header.band{position:sticky;top:0;z-index:20;background:var(--surface);color:var(--ink);border-bottom:1px solid var(--hairline);padding:22px 28px;
+    display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap}
+  header.band h1{margin:0;font-size:21px;font-weight:750;letter-spacing:.2px}
+  header.band p{margin:2px 0 0;font-size:12.5px;opacity:.75}
+  .badge{font-size:10.5px;letter-spacing:2px;border:1px solid currentColor;border-opacity:.35;
+         border-radius:999px;padding:4px 12px;opacity:.8;}
+  #themeBtn{cursor:pointer;background:transparent;border:1px solid currentColor;color:inherit;
+            border-radius:8px;padding:6px 10px;font-size:12px;opacity:.85}
+
+  main{max-width:1220px;margin:0 auto;padding:22px 18px 34px}
+
+  .legend{display:flex;gap:8px;flex-wrap:wrap;margin:0 2px 14px}
+  .legend button{cursor:pointer;border:1px solid var(--ring);background:var(--surface);color:var(--ink);
+    border-radius:999px;padding:6px 13px;font-size:12px;display:inline-flex;align-items:center;gap:7px}
+  .dot{width:10px;height:10px;border-radius:50%;background:var(--c)}
+  body.focus-control .not-control, body.focus-data .not-data,
+  body.focus-obs .not-obs, body.focus-amb .not-amb,
+  body.focus-lifecycle .not-lifecycle{opacity:.28;filter:saturate(.4);transition:opacity .25s}
+  .legend button[aria-pressed="true"]{outline:2px solid var(--control);outline-offset:1px}
+  .map-note{font-size:10.5px;color:var(--ink-2);margin:0 2px 10px}
+  .key-row{display:flex;align-items:center;gap:6px}
+  .key-row + .key-row{margin-top:3px}
+  .key{display:inline-block;width:30px;height:0;border-top:1.5px dashed var(--data);flex:none}
+  .key-solid{border-top-style:solid}
+  .chain-toggle{display:flex;gap:8px;margin:2px 0 10px;flex-wrap:wrap}
+  .chain-btn{cursor:pointer;border:1.5px solid var(--hairline);background:var(--plane);color:var(--ink-2);
+    border-radius:10px;padding:6px 12px;font-size:12px;font-weight:650;font-family:inherit;
+    text-align:left;line-height:1.3;transition:border-color .15s}
+  .chain-btn small{display:block;font-weight:500;font-size:9.5px;opacity:.75;margin-top:1px}
+  .chain-btn.is-active{border-color:var(--control);color:var(--control-ink);background:var(--control-t)}
+  .variant{display:flex;flex-direction:column;gap:8px}
+  body[data-chain="gwapi"] .variant-classic{display:none}
+  body:not([data-chain="gwapi"]) .variant-gwapi{display:none}
+
+  .layout{display:grid;grid-template-columns:minmax(0,8fr) minmax(270px,4fr);gap:18px}
+  @media (max-width:980px){.layout{grid-template-columns:1fr}}
+
+  .card{background:var(--surface);border:1px solid var(--ring);border-radius:14px;padding:16px 18px}
+  .card h2{margin:0 0 10px;font-size:11px;letter-spacing:1.6px;color:var(--ink-2);font-weight:750}
+
+  /* ---------- CSS diagram ---------- */
+  .cluster{border:1.5px dashed var(--hairline);border-radius:12px;padding:12px;
+           display:grid;gap:10px;grid-template-columns:minmax(0,5fr) minmax(0,6fr);background:var(--plane)}
+  @media (max-width:720px){.cluster{grid-template-columns:1fr}}
+  .lane{display:flex;flex-direction:column;gap:8px}
+  .node{border:1.5px solid var(--hairline);border-radius:10px;background:var(--surface);
+        padding:8px 10px;font-size:12px}
+  .node b{font-size:12.5px}
+  .node small{display:block;color:var(--ink-2);font-size:10.5px;margin-top:1px}
+  .chip{display:inline-flex;align-items:center;gap:6px}
+
+  .t-control{border-color:var(--control);background:var(--control-t)}
+  .t-control h3,.t-control .lbl{color:var(--control-ink)}
+  .t-data{border-color:var(--data);background:var(--data-t)}
+  .t-obs{border-color:var(--obs);background:var(--obs-t)}
+  .t-obs .lbl{color:var(--obs-ink)}
+  .t-amb{border-color:var(--amb);background:var(--amb-t);border-style:dashed}
+  .t-amb .lbl{color:var(--amb-ink)}
+  .t-life{border-color:var(--life);background:var(--life-t)}
+  .t-life .lbl{color:var(--life-ink)}
+  .t-life .tile-yaml summary{color:var(--life-ink)}
+  .t-life .tile-src{color:var(--life-ink)}
+
+  .group{border:1.5px solid;border-radius:12px;padding:10px;display:flex;flex-direction:column;gap:8px}
+  .group .lbl{font-size:10px;font-weight:750;letter-spacing:1.4px}
+  .group .inner{background:var(--surface);border:1px solid var(--hairline);border-radius:8px;
+                padding:6px 9px;font-size:11px}
+
+  .flow{color:var(--ink-2);font-size:10.5px;padding-left:10px}
+  .k8s-strip{grid-column:1 / -1;border:1.5px dashed var(--hairline);border-radius:12px;
+             background:var(--plane);padding:8px 12px;font-size:11px;color:var(--ink-2);text-align:center}
+  .k8s-strip b{color:var(--ink)}
+  .cfg{border-style:dashed;border-color:var(--data);background:var(--data-t)}
+  .cfg-control{border-style:dashed;border-color:var(--control);background:var(--control-t)}
+  .cfg-control small{display:block;color:var(--ink-2);font-size:10.5px;margin-top:2px;line-height:1.5}
+  .cfg-life{border-style:dashed;border-color:var(--life);background:var(--life-t)}
+  .cfg-life small{display:block;color:var(--ink-2);font-size:10.5px;margin-top:2px;line-height:1.5}
+  .tile-q{font-weight:600;font-size:10px;color:var(--ink-2);letter-spacing:.2px;margin-left:4px}
+  .arrow{color:var(--ink-2);text-align:center;font-size:15px;line-height:1}
+  .arrow span{display:block;font-size:9.5px}
+
+  .pods{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  .pod{border:1.5px solid var(--data);border-radius:10px;padding:7px;background:var(--data-t)}
+  .pod .tag{font-size:9px;letter-spacing:1.2px;color:var(--ink-2);font-weight:700}
+  .pod .split{display:flex;gap:6px;margin-top:5px}
+  .pod .box{flex:1;background:var(--surface);border:1px solid var(--data);border-radius:7px;
+            text-align:center;padding:8px 4px;font-size:12px}
+  .pod .box.envoy{border-width:1.5px}
+  .pod .midway{align-self:center;color:var(--ink-2);font-size:13px;line-height:1}
+  .pod .flow-cap{margin-top:5px;font-size:9px;color:var(--ink-2);text-align:center;letter-spacing:.3px}
+  .pod .box small{display:block;font-size:8.5px;color:var(--ink-2);margin-top:2px;white-space:nowrap}
+
+  /* ---------- right rail ---------- */
+  .rail{display:flex;flex-direction:column;gap:14px}
+  .what{background:var(--plane);color:var(--ink);border:1px solid var(--ring)}
+  .what h2{color:var(--ink-2)}
+  .what li{margin:4px 0}
+  ul.tight{margin:6px 0 2px;padding-left:18px;font-size:12.5px}
+  table.blocks{width:100%;border-collapse:collapse;font-size:12px}
+  table.blocks td{border-top:1px solid var(--hairline);padding:5px 2px;vertical-align:top}
+  table.blocks td:first-child{font-weight:700;white-space:nowrap;padding-right:8px}
+  ol.checks{counter-reset:n;list-style:none;margin:6px 0 0;padding:0;font-size:12.5px}
+  ol.checks li{position:relative;padding-left:30px;margin:7px 0}
+  ol.checks li::before{counter-increment:n;content:counter(n);position:absolute;left:0;top:-2px;
+    width:20px;height:20px;border-radius:50%;background:var(--control);color:#fff;
+    font-size:11px;font-weight:700;display:flex;align-items:center;justify-content:center}
+  .sm2 td{border-top:1px solid var(--hairline);padding:4px 2px;font-size:12px}
+  .sm2{width:100%;border-collapse:collapse}
+  .sm2 td:last-child{color:var(--ink-2)}
+
+  footer.ports{margin-top:18px}
+  .portrow{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+  .port{border:1px solid var(--hairline);background:var(--surface);border-radius:999px;
+        padding:4px 10px;font-size:10.5px}
+  .port b{color:var(--control-ink)}
+  .tile-yaml{margin-top:7px;border-top:1px dashed var(--ink-2);padding-top:6px}
+  .tile-yaml summary{list-style:none;cursor:pointer;font-size:9px;letter-spacing:1.4px;font-weight:750;color:var(--control-ink);user-select:none}
+  .tile-yaml summary::-webkit-details-marker{display:none}
+  .tile-yaml summary::after{content:"+";float:right}
+  .tile-yaml[open] summary::after{content:"–"}
+  .tile-yaml pre{margin:6px 0 0;background:var(--plane);border:1px solid var(--hairline);border-radius:6px;padding:7px 9px;font-size:8px;line-height:1.45;overflow-x:auto;white-space:pre}
+  .tile-src{display:block;margin-top:5px;font-size:9px;color:var(--control-ink);text-decoration:none}
+  .tile-src:hover{text-decoration:underline}
+  .foot-note{font-size:11px;color:var(--ink-2);margin-top:12px}
+
+  .topicnav select{cursor:pointer;background:transparent;color:inherit;
+    border:1px solid currentColor;border-radius:8px;padding:6px 8px;font-size:12px;
+    opacity:.92;max-width:190px;font-family:inherit}
+  .topicnav select option{color:#191919;background:#ffffff}
+
+  .prevnext{display:flex;justify-content:space-between;gap:10px;margin-top:12px}
+  .pn{display:flex;flex-direction:column;gap:1px;text-decoration:none;
+    border:1px solid var(--ring);background:var(--surface);color:var(--ink);
+    border-radius:10px;padding:6px 12px;transition:border-color .15s}
+  .pn:hover{border-color:var(--control)}
+  .pn-dir{font-size:8.5px;letter-spacing:1.4px;color:var(--ink-2);font-weight:750}
+  .pn-name{font-size:11.5px}
+  .pn-next{text-align:right}
+</style>
+</head>
+<body>
+
+<header class="band">
+  <div>
+    <h1>OpenShift Service Mesh 3: the map</h1>
+    <p>Who runs what, who talks to whom, first five checks: for someone new to OSSM 3</p>
+  </div>
+  <div style="display:flex;gap:12px;align-items:center">
+    <nav class="topicnav" aria-label="Series navigation"><select onchange="if(this.value)location.href=this.value" aria-label="Go to topic or home"><option value="../index.html">⌂ All topics</option><option value="../architecture/architecture.html" selected>Architecture</option><option value="../install-upgrade/install-upgrade.html">Install & upgrade</option><option value="../sidecar-vs-ambient/sidecar-vs-ambient.html">Sidecar vs ambient</option><option value="../xds/xds.html">xDS: the push pipeline</option><option value="../observability-tracing/observability-tracing.html">Observability & tracing</option><option value="../request-flows/request-flows.html">Request flows</option></select></nav><span class="badge">CHEATSHEET · OSSM 3</span>
+    <button id="themeBtn" title="Toggle light / dark">◐ theme</button>
+  </div>
+</header>
+
+<main>
+  <!-- legend / highlighter -->
+  <div class="legend" role="toolbar" aria-label="Highlight layer">
+    <button aria-pressed="false" data-f="lifecycle"><span class="dot" style="--c:var(--life)"></span>Lifecycle</button>
+    <button aria-pressed="false" data-f="control"><span class="dot" style="--c:var(--control)"></span>Control plane</button>
+    <button aria-pressed="false" data-f="data"><span class="dot" style="--c:var(--data)"></span>Data plane</button>
+    <button aria-pressed="false" data-f="obs"><span class="dot" style="--c:var(--obs)"></span>Observability</button>
+    <button aria-pressed="false" data-f="amb"><span class="dot" style="--c:var(--amb)"></span>Ambient</button>
+  </div>
+
+  <div class="layout">
+    <!-- ============ the diagram ============ -->
+    <section class="card" aria-label="OSSM 3 architecture diagram" style="align-self:start">
+      <h2>The map</h2>
+      <div class="chain-toggle" role="group" aria-label="Ingress chain">
+        <button class="chain-btn is-active" data-chain="classic" aria-pressed="true">Istio APIs<small>Injected gateway · Gateway + VirtualService</small></button>
+        <button class="chain-btn" data-chain="gwapi" aria-pressed="false">Gateway API<small>Istio-managed proxy · Gateway + HTTPRoute</small></button>
+      </div>
+      <div class="map-note">
+        <div class="key-row"><span class="key"></span><span>Dashed tiles are config objects (watched by istiod, pushed to envoys via xDS)</span></div>
+        <div class="key-row"><span class="key key-solid"></span><span>Solid tiles are workloads</span></div>
+      </div>
+      <div class="cluster">
+
+        <!-- left lane: request path -->
+        <div class="lane">
+          <div class="node not-data not-control not-obs not-amb not-lifecycle"><b>🌐 External client</b><small>Browser · API consumer · CLI</small></div>
+          <div class="arrow">↓<span>HTTPS · Route or LoadBalancer</span></div>
+          <div class="variant variant-classic">
+          <div class="node t-data not-control not-obs not-amb not-lifecycle"><b>Istio ingress gateway</b><small>Deployment (gateway injection) + Service + Route + extras<br>Created by you · TLS termination · SNI routing</small><details class="tile-yaml"><summary>YAML example</summary><pre><code>apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: istio-ingressgateway
+spec:
+  selector:
+    matchLabels: {istio: ingressgateway}
+  template:
+    metadata:
+      annotations:
+        inject.istio.io/templates: gateway
+      labels:
+        sidecar.istio.io/inject: "true"
+        istio: ingressgateway
+    spec:
+      containers:
+      - name: istio-proxy
+        image: auto</code></pre><a class="tile-src" href="https://docs.redhat.com/en/documentation/red_hat_openshift_service_mesh/3.5/configure-ossm_about_configuring_a_gateway_to_accept_ingress_traffic_2#ossm-access-the-bookinfo-application-with-istio-gateway-injection" target="_blank" rel="noopener">SM 3.5: Access the Bookinfo application with Istio gateway injection (includes the Route step)</a></details></div>
+          <div class="arrow">↓</div>
+          <div class="node cfg not-control not-obs not-amb not-lifecycle"><b>Gateway</b><span class="tile-q">(What Envoy listens on)</span><small>Lives in the application's namespace<br>selector <code>istio: ingressgateway</code></small><details class="tile-yaml"><summary>YAML example</summary><pre><code>apiVersion: networking.istio.io/v1beta1
+kind: Gateway
+metadata:
+  name: bookinfo-gateway
+spec:
+  selector:
+    istio: ingressgateway   # selects the Deployment
+  servers:
+  - port: {number: 80, name: http, protocol: HTTP}
+    hosts: ["*"]</code></pre><a class="tile-src" href="https://github.com/openshift-service-mesh/istio/blob/release-1.31/samples/bookinfo/networking/bookinfo-gateway.yaml" target="_blank" rel="noopener">openshift-service-mesh/istio@release-1.31 · bookinfo-gateway.yaml</a></details></div>
+          <div class="arrow">↓</div>
+          <div class="node cfg not-control not-obs not-amb not-lifecycle"><b>VirtualService</b><span class="tile-q">(Where matched requests are sent)</span><small>Route match → subset · weights<br><code>gateways:</code> binds to the Gateway CR</small><details class="tile-yaml"><summary>YAML example</summary><pre><code>apiVersion: networking.istio.io/v1beta1
+kind: VirtualService
+metadata:
+  name: reviews
+spec:
+  gateways: [bookinfo-gateway]  # bound to GW
+  hosts: ["*"]
+  http:
+  - route:
+    - destination:
+        host: reviews.bookinfo.svc.cluster.local
+        subset: v2
+        weight: 100</code></pre><a class="tile-src" href="https://github.com/openshift-service-mesh/istio/blob/release-1.31/samples/bookinfo/networking/virtual-service-reviews-v2-v3.yaml" target="_blank" rel="noopener">openshift-service-mesh/istio@release-1.31 · virtual-service-reviews-v2-v3.yaml</a></details></div>
+          <div class="arrow">↓</div>
+          <div class="node cfg not-control not-obs not-amb not-lifecycle"><b>DestinationRule</b><span class="tile-q">(How Envoy reaches the backend subset)</span><small>Host = Service · subset = pod labels<br>LB policy · TLS mode<br>Service selector → pod endpoints</small><details class="tile-yaml"><summary>YAML example</summary><pre><code>apiVersion: networking.istio.io/v1beta1
+kind: DestinationRule
+metadata:
+  name: reviews
+spec:
+  host: reviews.bookinfo.svc.cluster.local
+  subsets:
+  - name: v1
+    labels: {version: v1}  # pod labels
+  - name: v2
+    labels: {version: v2}
+  trafficPolicy:
+    loadBalancer: {simple: RANDOM}</code></pre><a class="tile-src" href="https://github.com/openshift-service-mesh/istio/blob/release-1.31/samples/bookinfo/networking/destination-rule-all.yaml" target="_blank" rel="noopener">openshift-service-mesh/istio@release-1.31 · destination-rule-all.yaml</a></details></div>
+          </div>
+          <div class="variant variant-gwapi">
+            <div class="node cfg not-control not-obs not-amb not-lifecycle"><b>Gateway</b><span class="tile-q">(What the Gateway listens on)</span><small><code>gatewayClassName: istio</code><br>listeners: port · protocol · hostname<br>istiod provisions the proxy: Deployment + Service <code>&lt;name&gt;-istio</code><br>Expose via LoadBalancer Service or Route<br>SM 3.5: ingress + mesh <b>GA</b> · CRDs built into OCP 4.19+</small><details class="tile-yaml"><summary>YAML example</summary><pre><code>apiVersion: gateway.networking.k8s.io/v1
+kind: Gateway
+metadata:
+  name: bookinfo-gateway
+spec:
+  gatewayClassName: istio   # istiod
+  listeners:
+  - name: http
+    port: 80
+    protocol: HTTP
+    hostname: bookinfo.example.com
+    allowedRoutes:
+      namespaces:
+        from: Same</code></pre><a class="tile-src" href="https://docs.redhat.com/en/documentation/red_hat_openshift_service_mesh/3.5/configure-ossm_about_configuring_a_gateway_to_accept_ingress_traffic_2#ossm-exposing-a-service-by-using-the-kubernetes-gateway-api" target="_blank" rel="noopener">SM 3.5: Exposing a service by using the Kubernetes Gateway API</a></details></div>
+            <div class="arrow">↓</div>
+            <div class="node cfg not-control not-obs not-amb not-lifecycle"><b>HTTPRoute</b><span class="tile-q">(Where matched requests are sent)</span><small><code>parentRefs</code> → Gateway<br>rules: <code>matches</code> → <code>backendRefs</code><br>Weights for canary · <code>GRPCRoute</code> for gRPC<br>Backend = Service (no subsets)</small><details class="tile-yaml"><summary>YAML example</summary><pre><code>apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: bookinfo
+spec:
+  parentRefs:
+  - name: bookinfo-gateway
+  rules:
+  - matches:
+    - path: {type: Exact, value: /productpage}
+    backendRefs:
+    - name: productpage
+      port: 9080</code></pre><a class="tile-src" href="https://github.com/openshift-service-mesh/istio/blob/release-1.31/samples/bookinfo/gateway-api/bookinfo-gateway.yaml" target="_blank" rel="noopener">openshift-service-mesh/istio@release-1.31 · samples/bookinfo/gateway-api/bookinfo-gateway.yaml</a></details></div>
+            <div class="arrow">↓</div>
+            <div class="node cfg not-control not-obs not-amb not-lifecycle"><b>DestinationRule</b><span class="tile-q">(How Envoy reaches the Service)</span><small>Host = Service · LB · TLS · conn pool · outlier detection<br>Applies alongside HTTPRoute backends (route-source agnostic)<br>Splits live in HTTPRoute <code>backendRefs</code> · subsets unused</small><details class="tile-yaml"><summary>YAML example</summary><pre><code>apiVersion: networking.istio.io/v1beta1
+kind: DestinationRule
+metadata:
+  name: reviews
+spec:
+  host: reviews.bookinfo.svc.cluster.local
+  trafficPolicy:
+    loadBalancer: {simple: RANDOM}</code></pre><a class="tile-src" href="https://github.com/openshift-service-mesh/istio/blob/release-1.31/samples/bookinfo/networking/destination-rule-all.yaml" target="_blank" rel="noopener">openshift-service-mesh/istio@release-1.31 · destination-rule-all.yaml</a></details></div>
+          </div>
+          <div class="arrow">↓<span>Service endpoints</span></div>
+          <div class="pods not-control not-obs not-amb not-lifecycle">
+            <div class="pod"><div class="tag">POD A · inbound</div>
+              <div class="split"><div class="box envoy">envoy<small>:15006<br>:15090</small></div>
+                <div class="midway">→</div>
+                <div class="box">app<small>localhost</small></div></div>
+              <div class="flow-cap">app → :15001 outbound</div>
+            </div>
+            <div class="pod"><div class="tag">POD B · inbound</div>
+              <div class="split"><div class="box envoy">envoy<small>:15006<br>:15090</small></div>
+                <div class="midway">→</div>
+                <div class="box">app<small>localhost</small></div></div>
+              <div class="flow-cap">app → :15001 outbound</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- right lane: control plane + obs + ambient -->
+        <div class="lane">
+          <div class="group t-life not-control not-data not-obs not-amb">
+            <div class="lbl">LIFECYCLE · OPERATOR RECONCILES YOUR CRs</div>
+            <div class="inner"><b>Service Mesh Operator 3</b>: <span class="mono">servicemeshoperator3</span>
+            </div>
+            <div class="inner cfg-life"><b>Istio + IstioCNI</b><span class="tile-q">(The mesh, as CRs you create)</span><small>Istio: istiod's desired state · version · revision · updateStrategy<br>IstioCNI: the node-level redirector agent</small>
+              <details class="tile-yaml"><summary>Istio + IstioCNI YAML example</summary><pre><code>apiVersion: sailoperator.io/v1
+kind: Istio
+metadata:
+  name: default
+spec:
+  namespace: istio-system
+  version: v1.31-latest   # or v1.31.x
+  updateStrategy:
+    type: InPlace
+---
+apiVersion: sailoperator.io/v1
+kind: IstioCNI
+metadata:
+  name: default
+spec:
+  namespace: istio-cni  # create only if missing</code></pre><a class="tile-src" href="https://docs.redhat.com/en/documentation/red_hat_openshift_service_mesh/3.5/install-ossm_install_and_deploy_service_mesh" target="_blank" rel="noopener">SM 3.5 Installing (deploy the mesh)</a></details>
+            </div>
+          </div>
+          <div class="group t-control not-data not-obs not-amb not-lifecycle">
+            <div class="lbl">CONTROL PLANE</div>
+            <div class="inner" style="border:1.5px solid var(--control)"><b style="font-size:15px;color:var(--control-ink)">istiod</b><br>
+              <span class="mono">:15012</span> xDS · ADS · mTLS gRPC<br>
+              <span class="mono">:15017</span> Validating webhook<br>
+              Built-in CA → mTLS certs
+            </div>
+            <div class="flow">Watches the API · pushes <b>xDS</b> (LDS/RDS/CDS/EDS) to envoys</div>
+          </div>
+
+          <div class="group t-obs not-control not-data not-amb not-lifecycle">
+            <div class="lbl">OBSERVABILITY · SEPARATE OPERATORS</div>
+            <div class="inner"><b>Kiali</b>: Topology · validations<br>+ OSSMC console plugin</div>
+            <div class="inner"><b>Prometheus (UWM)</b>: mesh metrics</div>
+            <div class="inner"><b>Tempo + OpenTelemetry</b>: Traces via Telemetry API<br><code>telemetry.istio.io/v1</code></div>
+          </div>
+
+          <div class="group t-amb not-control not-data not-obs not-lifecycle">
+            <div class="lbl">AMBIENT · CORE GA IN SM3.2 (TP IN 3.1)</div>
+            <div class="inner" style="background:transparent;border:none;padding:2px 1px;font-size:10.5px;line-height:1.5">
+              ztunnel per node (L4, <span class="mono">HBONE :15008</span>) → waypoint proxy (L7)<br>
+              SM3.2+: ZTunnel / Waypoint core <b>GA</b> · Gateway API stable <b>GA</b> · Waypoint VirtualService <b>TP</b><br>
+              Mixed sidecar+ambient ns <b>DP</b> · ambient on sidecar mesh <b>NA</b> · upgrades InPlace only (RevisionBased <b>NA</b>)<br>
+              SM 3.1 = TP · SM 3.0 = DP · needs OCP 4.19+
+            </div>
+          </div>
+        </div>
+
+        <div class="k8s-strip"><b>Kubernetes API</b> · source of truth · watched by operator + istiod · injection / validation webhooks served by istiod</div>
+      </div>
+    </section>
+
+    <!-- ============ right rail ============ -->
+    <aside class="rail">
+      <section class="card what">
+        <h2>What OSSM 3 is</h2>
+        <ul class="tight">
+          <li>Istio, shipped as Red Hat operators (upstream Istio, Sail lineage). Maistra / SMCP are <b>gone</b></li>
+          <li>Config = Istio CRs + Gateway API (HTTPRoute/GRPCRoute). Classic VirtualService/DestinationRule still GA; Routes tap the ingress gateway</li>
+          <li>Revisions (<code>istio.io/rev=&lt;rev&gt;</code>) → canary; InPlace upgrades are also GA</li>
+          <li>Nothing is bundled: Kiali, Tempo, OTel = separate installs</li>
+        </ul>
+      </section>
+
+      <section class="card">
+        <h2>Building blocks</h2>
+        <table class="blocks">
+          <tr><td>Operator</td><td>installs the controllers; you create the cluster-scoped <code>Istio</code> / <code>IstioCNI</code> CRs</td></tr>
+          <tr><td>istiod</td><td>config distribution + CA (xDS), one per revision</td></tr>
+          <tr><td>Istio CNI</td><td>DaemonSet; iptables REDIRECT in pod netns, no caps or initContainer</td></tr>
+          <tr><td>Sidecar</td><td>L7 Envoy per pod</td></tr>
+          <tr><td>Gateways</td><td>Envoy Deployments you create; configured by Gateway CRs</td></tr>
+          <tr><td>Kiali · Tempo · Prom</td><td>topology · traces · mesh metrics</td></tr>
+        </table>
+      </section>
+
+      <section class="card">
+        <h2>First 5 checks</h2>
+        <ol class="checks">
+          <li>SM Operator pod <code>Running</code> (usually <code>openshift-operators</code>)</li>
+          <li>Istio CRs <b>Ready</b>/<b>Reconciled</b>: <code>oc get istio,istiocni,istiorev,istiorevtag</code></li>
+          <li>IstioCNI DaemonSet pods on <b>every</b> node</li>
+          <li>Namespace labeled <code>istio.io/rev: &lt;rev&gt;</code> (or <code>istio-injection: enabled</code>)</li>
+          <li><code>istioctl proxy-status</code> → all <code>SYNCED</code></li>
+        </ol>
+      </section>
+
+      <section class="card">
+        <h2>SM2 → SM3</h2>
+        <table class="sm2">
+          <tr><td><b>ServiceMeshControlPlane</b></td><td>→ Istio CR (+ revisions, IstioRevisionTag)</td></tr>
+          <tr><td><b>SMCP-managed gateway</b></td><td>→ Deployment you create + <code>Gateway</code> CR</td></tr>
+          <tr><td><b>ServiceMeshMember</b></td><td>→ namespace label: <code>istio.io/rev</code> (or <code>istio-injection=enabled</code> for default)</td></tr>
+          <tr><td><b>Maistra</b> (fork)</td><td>→ upstream Istio</td></tr>
+          <tr><td><b>Jaeger</b></td><td>→ Tempo + OpenTelemetry</td></tr>
+          <tr><td><b>Kiali bundled</b></td><td>→ separate Kiali operator</td></tr>
+        </table>
+      </section>
+    </aside>
+  </div>
+
+  <!-- ============ footer: ports + posture ============ -->
+  <footer class="card ports">
+    <h2>Ports worth memorizing</h2>
+    <div class="portrow">
+      <span class="port"><b>15001</b> outbound</span>
+      <span class="port"><b>15006</b> inbound</span>
+      <span class="port"><b>15008</b> HBONE (ztunnel)</span>
+      <span class="port"><b>15012</b> xDS / ADS</span>
+      <span class="port"><b>15017</b> webhook</span>
+      <span class="port"><b>15020</b> agent / health</span>
+      <span class="port"><b>15021</b> readiness probe</span>
+      <span class="port"><b>15090</b> sidecar metrics</span>
+      <span class="port"><b>15000</b> envoy admin</span>
+    </div>
+    <p class="foot-note">mTLS auto for injected pods · mesh-wide default <b>PERMISSIVE</b> until a <code>PeerAuthentication</code> sets <code>STRICT</code> · unlabeled namespaces bypass the mesh · doc-checked 2026-12-29 against SM 3.5 (ambient and Gateway API support shift per minor release).</p>
+  </footer>
+
+
+  <!-- ============ prev / next topic ============ -->
+  <nav class="prevnext" aria-label="Series navigation">
+    <a class="pn" href="../index.html"><span class="pn-dir">← PREVIOUS</span><span class="pn-name">⌂ All topics</span></a>
+    <a class="pn pn-next" href="../install-upgrade/install-upgrade.html"><span class="pn-dir">NEXT →</span><span class="pn-name">Install &amp; upgrade</span></a>
+  </nav>
+</main>
+
+<script>
+  // theme toggle (wins over OS preference)
+  const root = document.documentElement;
+  document.getElementById('themeBtn').addEventListener('click', () => {
+    const cur = root.dataset.theme ||
+      (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+    root.dataset.theme = cur === 'dark' ? 'light' : 'dark';
+  });
+  // ingress chain toggle (Istio APIs vs Gateway API)
+  document.querySelectorAll('.chain-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      document.body.dataset.chain = btn.dataset.chain;
+      document.querySelectorAll('.chain-btn').forEach(b => {
+        b.classList.toggle('is-active', b === btn);
+        b.setAttribute('aria-pressed', b === btn ? 'true' : 'false');
+      });
+    });
+  });
+  // legend: highlight one layer, dim the rest
+  document.querySelectorAll('.legend button').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const f = btn.dataset.f, on = btn.getAttribute('aria-pressed') === 'true';
+      document.querySelectorAll('.legend button').forEach(b => b.setAttribute('aria-pressed', 'false'));
+      document.body.className = document.body.className.replace(/focus-\w+/g, '').trim();
+      if (!on) { btn.setAttribute('aria-pressed', 'true'); document.body.classList.add('focus-' + f); }
+    });
+  });
+</script>
+</body>
+</html>

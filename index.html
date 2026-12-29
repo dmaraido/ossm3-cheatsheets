@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>OSSM 3: field guide for newcomers</title>
+<style>
+  :root{
+    --plane:#f9f9f9; --surface:#ffffff; --ink:#191919; --ink-2:#666666;
+    --hairline:#e7e7e7; --ring:rgba(11,11,11,.10);
+    --control:#257de0; --control-t:#eaf3fe; --control-ink:#1757ac;
+    --data:#00a888;    --data-t:#e9f9f0;
+    --amb:#6a4ce2;     --amb-t:#f4f2fe;
+    --yellow:#f2a600;  --magenta:#ee7fac; --obs:#f47230;
+    --good:#0aac23;    --warn:#fbb315;
+  }
+  :root[data-theme="dark"]{ color-scheme:dark;
+    --plane:#0b0b0b; --surface:#191919; --ink:#efefef; --ink-2:#9c9c9c;
+    --hairline:#303030; --ring:rgba(255,255,255,.12);
+    --control:#338ced; --control-t:#16283c; --control-ink:#8fc2f5;
+    --data:#00a888;    --data-t:#12312a;
+    --amb:#9887ef;     --amb-t:#241f3d;
+    --yellow:#d28e05;  --magenta:#e24d8b; --obs:#e76624;
+    --good:#0aac23;    --warn:#fbb315;
+  }
+  @media (prefers-color-scheme: dark){
+    :root:not([data-theme="light"]){ color-scheme:dark;
+      --plane:#0b0b0b; --surface:#191919; --ink:#efefef; --ink-2:#9c9c9c;
+      --hairline:#303030; --ring:rgba(255,255,255,.12);
+      --control:#338ced; --control-t:#16283c; --control-ink:#8fc2f5;
+      --data:#00a888;    --data-t:#12312a;
+      --amb:#9887ef;     --amb-t:#241f3d;
+      --yellow:#d28e05;  --magenta:#e24d8b; --obs:#e76624;
+    }
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--plane);color:var(--ink);
+       font-family:system-ui,-apple-system,"Segoe UI",sans-serif;line-height:1.45}
+  code{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:.92em}
+  header.band{position:sticky;top:0;z-index:20;background:var(--surface);color:var(--ink);border-bottom:1px solid var(--hairline);padding:26px 28px;
+    display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap}
+  header.band h1{margin:0;font-size:22px;font-weight:750;letter-spacing:.2px}
+  header.band p{margin:3px 0 0;font-size:12.5px;opacity:.75;max-width:640px}
+  .badge{font-size:10.5px;letter-spacing:2px;border:1px solid currentColor;border-opacity:.35;
+         border-radius:999px;padding:4px 12px;opacity:.8;white-space:nowrap}
+  #themeBtn{cursor:pointer;background:transparent;border:1px solid currentColor;color:inherit;
+            border-radius:8px;padding:6px 10px;font-size:12px;opacity:.85}
+  main{max-width:1180px;margin:0 auto;padding:26px 18px 34px}
+
+  .intro{display:flex;justify-content:space-between;align-items:baseline;gap:14px;
+         flex-wrap:wrap;margin:2px 2px 14px}
+  .intro p{margin:0;font-size:12.5px;color:var(--ink-2)}
+  .intro b{color:var(--ink)}
+
+  .tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:16px}
+  .tile{position:relative;display:flex;flex-direction:column;gap:8px;text-decoration:none;color:inherit;
+        background:var(--surface);border:1px solid var(--ring);border-radius:16px;
+        padding:0 0 14px;overflow:hidden;transition:transform .18s ease, box-shadow .18s ease}
+  .tile:hover{transform:translateY(-3px);box-shadow:0 10px 28px rgba(0,0,0,.14)}
+  .tile:focus-visible{outline:3px solid var(--control);outline-offset:2px}
+  .tile::before{content:"";height:6px;background:var(--accent,var(--control))}
+  .tile-body{padding:2px 18px 0;display:flex;flex-direction:column;gap:8px;height:100%}
+  .num{font-size:10px;color:var(--ink-2);letter-spacing:1.6px;font-weight:750}
+  .tile h2{margin:0;font-size:19px;font-weight:750;letter-spacing:.2px}
+  .tile p{margin:0;font-size:12.5px;color:var(--ink-2);flex:1}
+  .tile-foot{display:flex;justify-content:space-between;align-items:center;gap:8px;
+             border-top:1px solid var(--hairline);padding-top:10px;margin-top:2px}
+  .folder{font-family:ui-monospace,Menlo,monospace;font-size:10px;color:var(--ink-2)}
+  .status{font-size:9px;font-weight:750;letter-spacing:1.4px;border-radius:999px;padding:3px 10px}
+  .status.ready{background:var(--data-t);color:#0b5c48;border:1px solid var(--data)}
+  .status.draft{background:#fff7dd;color:#8a5a00;border:1px solid var(--warn)}
+  :root[data-theme="dark"] .status.ready{color:#7fe0c3}
+  :root[data-theme="dark"] .status.draft{background:#3a2f10;color:#ffd479}
+  .go{font-size:11px;color:var(--control-ink);font-weight:700}
+
+  footer{max-width:1180px;margin:18px auto 0;padding:14px 18px 26px;
+         border-top:1px solid var(--hairline);font-size:11px;color:var(--ink-2)}
+</style>
+</head>
+<body>
+
+<header class="band">
+  <div>
+    <h1>OSSM 3: the map, the mesh, the flows</h1>
+    <p>A field guide for someone new to OpenShift Service Mesh 3. Pick a tile; each page is self-contained, dark/light aware, and prints reasonably clean.</p>
+  </div>
+  <div style="display:flex;gap:12px;align-items:center">
+    <span class="badge">CHEATSHEET SERIES · OSSM 3</span>
+    <button id="themeBtn" title="Toggle light / dark">◐ theme</button>
+  </div>
+</header>
+
+<main>
+  <div class="intro">
+    <p><b>How to read this:</b> architecture first, then install → flows 1–2 → sidecar vs ambient → xDS → observability. Flows are ordered basic → advanced.</p>
+    <p>6 topics · zero dependencies · works offline</p>
+  </div>
+
+  <div class="tiles">
+
+    <a class="tile" href="architecture/architecture.html" style="--accent:var(--control)">
+      <div class="tile-body">
+        <span class="num">01 · START HERE</span>
+        <h2>Architecture</h2>
+        <p>What OSSM 3 actually is: istiod, Istio CNI, sidecars, ingress gateway, separate operators for Kiali/Tempo/Prometheus. The 5 checks before anything else. SM2→SM3 deltas and the ports worth memorizing.</p>
+        <div class="tile-foot"><span class="folder">architecture/</span>
+          <span class="status ready">READY</span></div>
+      </div>
+    </a>
+
+    <a class="tile" href="install-upgrade/install-upgrade.html" style="--accent:var(--data)">
+      <div class="tile-body">
+        <span class="num">02 · INSTALL</span>
+        <h2>Install &amp; upgrade</h2>
+        <p>Subscribe → operators → Istio CR → CNI on every node → label the namespace → verify with proxy-status. Then the revisioned A/B canary dance for upgrades, with rollback as a label flip.</p>
+        <div class="tile-foot"><span class="folder">install-upgrade/</span>
+          <span class="status ready">READY</span></div>
+      </div>
+    </a>
+
+    <a class="tile" href="sidecar-vs-ambient/sidecar-vs-ambient.html" style="--accent:var(--amb)">
+      <div class="tile-body">
+        <span class="num">03 · DATA PLANES</span>
+        <h2>Sidecar vs ambient</h2>
+        <p>Same request, two paths: per-pod Envoy with L7 everywhere, or per-node ztunnel (L4/HBONE) with opt-in L7 via waypoints. Comparison table, migration sketch, honest maturity notes.</p>
+        <div class="tile-foot"><span class="folder">sidecar-vs-ambient/</span>
+          <span class="status draft">DRAFT v0</span></div>
+      </div>
+    </a>
+
+    <a class="tile" href="xds/xds.html" style="--accent:var(--yellow)">
+      <div class="tile-body">
+        <span class="num">04 · UNDER THE HOOD</span>
+        <h2>xDS: the push pipeline</h2>
+        <p>watch → debounce → push → ack. The five xDS letters (LDS/RDS/CDS/EDS/SDS), what triggers a push, and the debugging ladder from proxy-status down to bug-report.</p>
+        <div class="tile-foot"><span class="folder">xds/</span>
+          <span class="status draft">DRAFT v0</span></div>
+      </div>
+    </a>
+
+    <a class="tile" href="observability-tracing/observability-tracing.html" style="--accent:var(--obs)">
+      <div class="tile-body">
+        <span class="num">05 · SIGNALS</span>
+        <h2>Observability &amp; tracing</h2>
+        <p>Metrics are almost free (sidecar :15090 → UWM), logs are cheap, traces are opt-in. Three lanes from Envoy to Grafana/Loki/Tempo, minimal OTel wiring, PromQL starters, the three lies.</p>
+        <div class="tile-foot"><span class="folder">observability-tracing/</span>
+          <span class="status draft">DRAFT v0</span></div>
+      </div>
+    </a>
+
+    <a class="tile" href="request-flows/request-flows.html" style="--accent:var(--magenta)">
+      <div class="tile-body">
+        <span class="num">06 · PRACTICE</span>
+        <h2>Request flows, basic → advanced</h2>
+        <p>Seven flows with the exact Istio objects each needs: passthrough mTLS, 90/10 canary, retries+outlier detection, fault injection, ingress, egress+TLS origination, JWT lockdown + deny-all.</p>
+        <div class="tile-foot"><span class="folder">request-flows/</span>
+          <span class="status draft">DRAFT v0</span></div>
+      </div>
+    </a>
+
+  </div>
+</main>
+
+<footer>
+  DRAFT content, not yet fact-checked against a specific OSSM 3.x doc set. SM3 details (ambient status, Gateway API, CR fields, metric names) change per release: verify for your version before using operationally.
+  Each page stands alone and links back here. Built as static HTML: safe to host anywhere, no build step.
+</footer>
+
+<script>
+  const root = document.documentElement;
+  document.getElementById('themeBtn').addEventListener('click', () => {
+    const cur = root.dataset.theme ||
+      (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+    root.dataset.theme = cur === 'dark' ? 'light' : 'dark';
+  });
+</script>
+</body>
+</html>

@@ -1,0 +1,247 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>OSSM 3: observability &amp; tracing</title>
+<!-- DRAFT v0: tune in dedicated session -->
+<style>
+  :root{
+    --plane:#f9f9f9; --surface:#ffffff; --ink:#191919; --ink-2:#666666;
+    --hairline:#e7e7e7; --ring:rgba(11,11,11,.10);
+    --control:#257de0; --control-t:#eaf3fe; --control-ink:#1757ac;
+    --obs:#f47230;     --obs-t:#fdf2e7;     --obs-ink:#a63c00;
+    --data:#00a888;    --data-t:#e9f9f0;    --data-ink:#0b5c48;
+    --met:#00a888;     --log:#257de0;       --trc:#f47230;
+  }
+  :root[data-theme="dark"]{ color-scheme:dark;
+    --plane:#0b0b0b; --surface:#191919; --ink:#efefef; --ink-2:#9c9c9c;
+    --hairline:#303030; --ring:rgba(255,255,255,.12);
+    --control:#338ced; --control-t:#16283c; --control-ink:#8fc2f5;
+    --obs:#e76624;     --obs-t:#33231a;     --obs-ink:#f2a679;
+    --data:#00a888;    --data-t:#12312a;    --data-ink:#7fe0c3;
+    --met:#00a888;     --log:#338ced;       --trc:#e76624;
+  }
+  @media (prefers-color-scheme: dark){
+    :root:not([data-theme="light"]){ color-scheme:dark;
+      --plane:#0b0b0b; --surface:#191919; --ink:#efefef; --ink-2:#9c9c9c;
+      --hairline:#303030; --ring:rgba(255,255,255,.12);
+      --control:#338ced; --control-t:#16283c; --control-ink:#8fc2f5;
+      --obs:#e76624;     --obs-t:#33231a;     --obs-ink:#f2a679;
+      --data:#00a888;    --data-t:#12312a;    --data-ink:#7fe0c3;
+      --met:#00a888;     --log:#338ced;       --trc:#e76624;
+    }
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--plane);color:var(--ink);
+       font-family:system-ui,-apple-system,"Segoe UI",sans-serif;line-height:1.45}
+  code,.mono{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:.92em}
+  header.band{position:sticky;top:0;z-index:20;background:var(--surface);color:var(--ink);border-bottom:1px solid var(--hairline);padding:22px 28px;
+    display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap}
+  header.band h1{margin:0;font-size:21px;font-weight:750;letter-spacing:.2px}
+  header.band p{margin:2px 0 0;font-size:12.5px;opacity:.75}
+  .badge{font-size:10.5px;letter-spacing:2px;border:1px solid currentColor;border-opacity:.35;
+         border-radius:999px;padding:4px 12px;opacity:.8}
+  #themeBtn{cursor:pointer;background:transparent;border:1px solid currentColor;color:inherit;
+            border-radius:8px;padding:6px 10px;font-size:12px;opacity:.85}
+  main{max-width:1220px;margin:0 auto;padding:22px 18px 34px}
+  .card{background:var(--surface);border:1px solid var(--ring);border-radius:14px;padding:16px 18px}
+  .card h2{margin:0 0 12px;font-size:11px;letter-spacing:1.6px;color:var(--ink-2);font-weight:750}
+
+  .lanes{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+  @media (max-width:900px){.lanes{grid-template-columns:1fr}}
+  .lane3{border:1.5px solid var(--hairline);border-left-width:6px;border-radius:12px;padding:12px}
+  .lane3.met{border-left-color:var(--met)} .lane3.log{border-left-color:var(--log)} .lane3.trc{border-left-color:var(--trc)}
+  .lane3 h3{margin:0 0 8px;font-size:13px}
+  .lane3.met h3{color:var(--data-ink)} .lane3.log h3{color:var(--control-ink)} .lane3.trc h3{color:var(--obs-ink)}
+  .stage{background:var(--plane);border:1px solid var(--hairline);border-radius:8px;
+    padding:6px 9px;font-size:11px;margin:6px 0}
+  .stage small{display:block;color:var(--ink-2);font-size:9px;margin-top:1px}
+  .downarrow{text-align:center;color:var(--ink-2);line-height:1}
+  .lane3 ul{margin:8px 0 0;padding-left:17px;font-size:11px}
+  .lane3 li{margin:3px 0}
+
+  .snippet{background:#101821;border-radius:10px;padding:10px 12px;font-size:10px;
+    color:#d6e2ee;overflow-x:auto;margin:10px 0 0}
+  :root[data-theme="dark"] .snippet{background:#101821}
+  .snip-label{font-size:9px;letter-spacing:1.2px;color:#8fa8bd;font-weight:750}
+  .snippet pre{margin:2px 0 0}
+
+  .grid-2{display:grid;grid-template-columns:minmax(0,7fr) minmax(280px,5fr);gap:18px;margin-top:16px}
+  @media (max-width:980px){.grid-2{grid-template-columns:1fr}}
+  .rail{display:flex;flex-direction:column;gap:14px}
+  .what{background:var(--ink);color:var(--plane);border:none}
+  :root[data-theme="dark"] .what{background:#191919;color:#efefef;border:1px solid #303030}
+  .what h2{color:#9c9c9c}
+  ul.tight{margin:6px 0 2px;padding-left:18px;font-size:12px}
+  ul.tight li{margin:4px 0}
+  table.prom{width:100%;border-collapse:collapse;font-size:11.5px}
+  table.prom td{border-top:1px solid var(--hairline);padding:6px 2px;vertical-align:top}
+  table.prom td:first-child{font-family:ui-monospace,Menlo,monospace;font-size:10px;color:var(--control-ink);padding-right:8px}
+  footer.ports{margin-top:18px}
+  .portrow{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
+  .port{border:1px solid var(--hairline);background:var(--surface);border-radius:999px;
+        padding:6px 13px;font-size:11.5px}
+  .port b{color:var(--control-ink)}
+  .foot-note{font-size:11px;color:var(--ink-2);margin-top:12px}
+
+  .topicnav select{cursor:pointer;background:transparent;color:inherit;
+    border:1px solid currentColor;border-radius:8px;padding:6px 8px;font-size:12px;
+    opacity:.92;max-width:190px;font-family:inherit}
+  .topicnav select option{color:#191919;background:#ffffff}
+</style>
+</head>
+<body>
+
+<header class="band">
+  <div>
+    <h1>OSSM 3: observability &amp; tracing</h1>
+    <p>Metrics are nearly free, logs are cheap, traces are opt-in: here is the wiring</p>
+  </div>
+  <div style="display:flex;gap:12px;align-items:center">
+    <nav class="topicnav" aria-label="Series navigation"><select onchange="if(this.value)location.href=this.value" aria-label="Go to topic or home"><option value="../index.html">⌂ All topics</option><option value="../architecture/architecture.html">Architecture</option><option value="../install-upgrade/install-upgrade.html">Install & upgrade</option><option value="../sidecar-vs-ambient/sidecar-vs-ambient.html">Sidecar vs ambient</option><option value="../xds/xds.html">xDS: the push pipeline</option><option value="../observability-tracing/observability-tracing.html" selected>Observability & tracing</option><option value="../request-flows/request-flows.html">Request flows</option></select></nav><span class="badge">CHEATSHEET · OSSM 3</span>
+    <button id="themeBtn" title="Toggle light / dark">◐ theme</button>
+  </div>
+</header>
+
+<main>
+  <!-- ============ the three lanes ============ -->
+  <section class="card">
+    <h2>One Envoy, three signals</h2>
+    <div class="lanes">
+
+      <div class="lane3 met">
+        <h3>METRICS · almost free</h3>
+        <div class="stage"><b>envoy :15090</b><small>merged sidecar metrics, Prometheus format</small></div>
+        <div class="downarrow">↓ scrape</div>
+        <div class="stage"><b>Prometheus · user-workload-monitoring</b><small>enable UWM in cluster-monitoring-config; SM3 does not ship Prom</small></div>
+        <div class="downarrow">↓</div>
+        <div class="stage"><b>Grafana / Thanos / Console</b><small>mesh RED charts, per-service &amp; per-workload</small></div>
+        <ul>
+          <li><code>istio_requests_total</code> (rate by code/destination)</li>
+          <li><code>istio_request_duration_*</code> (histograms; name varies by version)</li>
+          <li><code>istio_tcp_sent/received_bytes_total</code> (L4)</li>
+        </ul>
+      </div>
+
+      <div class="lane3 log">
+        <h3>LOGS · access logs</h3>
+        <div class="stage"><b>envoy access log (stdout)</b><small>disabled by default in many profiles; enable via Telemetry API</small></div>
+        <div class="downarrow">↓ stdout/stderr</div>
+        <div class="stage"><b>Cluster logging stack</b><small>OpenShift Logging (ClusterLogForwarder) → Loki / ES / Splunk / syslog</small></div>
+        <div class="downarrow">↓</div>
+        <div class="stage"><b>Where you query it</b><small>OCP Console · Loki/ES · your SIEM</small></div>
+        <ul>
+          <li>Telemetry API: <code>accessLogging</code> with providerRef (or built-in <code>envoy</code> stdout)</li>
+          <li>Log format/metadata: customize per workload with same mechanism</li>
+          <li>Useful when Kiali says "error" but you need the request line</li>
+        </ul>
+      </div>
+
+      <div class="lane3 trc">
+        <h3>TRACES · opt-in</h3>
+        <div class="stage"><b>envoy span emitter</b><small>needs a <code>tracing</code> provider in meshConfig; nothing spans without it</small></div>
+        <div class="downarrow">↓ OTLP</div>
+        <div class="stage"><b>OpenTelemetry Collector</b><small>in-cluster collector; SM3 does not ship one either</small></div>
+        <div class="downarrow">↓ OTLP :4317</div>
+        <div class="stage"><b>Tempo (distributed tracing platform)</b><small>or Jaeger; query via OCP Console tracing UI</small></div>
+        <ul>
+          <li>Telemetry API: <code>tracing</code> with providerRef + <code>randomSamplingPercentage</code></li>
+          <li>Sampling lives in Telemetry CRs: not in your app, not in the collector</li>
+          <li>100% sampling kills you in prod: start at 1-10%</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <div class="grid-2">
+    <!-- minimal wiring -->
+    <section class="card">
+      <h2>Minimal tracing wiring · 2 snippets</h2>
+      <div class="snippet">
+        <div class="snip-label">1 · Istio CR (meshConfig): declare the provider</div>
+        <pre><code>spec:
+  values:
+    meshConfig:
+      extensionProviders:
+      - name: otel-tracing
+        opentelemetry:
+          service: otel-collector.openshift-distributed-tracing.svc.cluster.local
+          port: 4317</code></pre>
+      </div>
+      <div class="snippet">
+        <div class="snip-label">2 · Telemetry (root ns or per workload): actually sample</div>
+        <pre><code>apiVersion: telemetry.istio.io/v1
+kind: Telemetry
+metadata:
+  name: mesh-tracing
+  namespace: istio-system
+spec:
+  tracing:
+  - providers:
+    - name: otel-tracing
+    randomSamplingPercentage: 10.0</code></pre>
+      </div>
+
+      <h2 style="margin-top:16px">VERIFY IT WORKS · 60 SECONDS</h2>
+      <ol class="tight" style="list-style:decimal;padding-left:20px">
+        <li><code>oc get telemetry -A</code>: your Telemetry CR exists</li>
+        <li>Send one request through the mesh with <code>x-request-id</code> set (or any client)</li>
+        <li>OCP Console → Observe → Traces: query by service/operation</li>
+        <li>No traces? Check collector logs <code>oc logs -n openshift-distributed-tracing deploy/otel-collector</code> before blaming istiod</li>
+      </ol>
+    </section>
+
+    <!-- rail -->
+    <aside class="rail">
+      <section class="card what">
+        <h2>The three lies</h2>
+        <ul class="tight">
+          <li><b>"Traces are on by default"</b>: they are not. No provider, no spans, ever</li>
+          <li><b>"Kiali replaces metrics"</b>: Kiali visualizes Prom data; if UWM can't scrape sidecars, Kiali is blind</li>
+          <li><b>"Sampling is an app concern"</b>: sampling is a mesh concern (Telemetry CR), app just propagates <code>traceparent</code></li>
+        </ul>
+      </section>
+      <section class="card">
+        <h2>PromQL starters</h2>
+        <table class="prom">
+          <tr><td>rate(istio_requests_total{reporter="destination"}[5m])</td><td>req/s per workload</td></tr>
+          <tr><td>sum(rate(istio_requests_total{response_code=~"5.."}[5m])) by (destination_service)</td><td>5xx hotspots</td></tr>
+          <tr><td>histogram_quantile(0.99, rate(istio_request_duration_milliseconds_bucket[5m]))</td><td>p99 latency (bucket suffix varies)</td></tr>
+        </table>
+      </section>
+      <section class="card">
+        <h2>Kiali first look</h2>
+        <ul class="tight">
+          <li>Graph → namespace → spot red edges</li>
+          <li>Validations tab: misconfig lint (VS ↔ DR mismatch)</li>
+          <li>Workload detail → inbound/outbound metrics + logs link</li>
+          <li>Kiali validations ≈ <code>istioctl analyze -A</code>, prettier</li>
+        </ul>
+      </section>
+    </aside>
+  </div>
+
+  <footer class="card ports">
+    <h2>Ports worth memorizing</h2>
+    <div class="portrow">
+      <span class="port"><b>15090</b> sidecar metrics</span>
+      <span class="port"><b>15020</b> agent ready/metrics</span>
+      <span class="port"><b>4317</b> OTLP gRPC (collector)</span>
+      <span class="port"><b>4318</b> OTLP HTTP</span>
+      <span class="port"><b>20001</b> Kiali (route)</span>
+    </div>
+    <p class="foot-note">DRAFT v0 · tune in dedicated session. Metric names, UWM flags, CR apiVersions and OTLP endpoints shift between SM3 minors and OpenShift versions: verify against docs for yours. Snippets assume OpenShift Logging + UWM installed and healthy; neither is part of SM3.</p>
+  </footer>
+</main>
+
+<script>
+  const root = document.documentElement;
+  document.getElementById('themeBtn').addEventListener('click', () => {
+    const cur = root.dataset.theme ||
+      (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+    root.dataset.theme = cur === 'dark' ? 'light' : 'dark';
+  });
+</script>
+</body>
+</html>

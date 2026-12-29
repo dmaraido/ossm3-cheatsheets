@@ -1,0 +1,247 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>OSSM 3: sidecar vs ambient</title>
+<!-- DRAFT v0: tune in dedicated session -->
+<style>
+  :root{
+    --plane:#f9f9f9; --surface:#ffffff; --ink:#191919; --ink-2:#666666;
+    --hairline:#e7e7e7; --ring:rgba(11,11,11,.10);
+    --control:#257de0; --control-t:#eaf3fe; --control-ink:#1757ac;
+    --data:#00a888;    --data-t:#e9f9f0;    --data-ink:#0b5c48;
+    --amb:#6a4ce2;     --amb-t:#f4f2fe;     --amb-ink:#4b32a8;
+    --good:#0aac23;
+  }
+  :root[data-theme="dark"]{ color-scheme:dark;
+    --plane:#0b0b0b; --surface:#191919; --ink:#efefef; --ink-2:#9c9c9c;
+    --hairline:#303030; --ring:rgba(255,255,255,.12);
+    --control:#338ced; --control-t:#16283c; --control-ink:#8fc2f5;
+    --data:#00a888;    --data-t:#12312a;    --data-ink:#7fe0c3;
+    --amb:#9887ef;     --amb-t:#241f3d;     --amb-ink:#c3b8f7;
+    --good:#0aac23;
+  }
+  @media (prefers-color-scheme: dark){
+    :root:not([data-theme="light"]){ color-scheme:dark;
+      --plane:#0b0b0b; --surface:#191919; --ink:#efefef; --ink-2:#9c9c9c;
+      --hairline:#303030; --ring:rgba(255,255,255,.12);
+      --control:#338ced; --control-t:#16283c; --control-ink:#8fc2f5;
+      --data:#00a888;    --data-t:#12312a;    --data-ink:#7fe0c3;
+      --amb:#9887ef;     --amb-t:#241f3d;     --amb-ink:#c3b8f7;
+      --good:#0aac23;
+    }
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--plane);color:var(--ink);
+       font-family:system-ui,-apple-system,"Segoe UI",sans-serif;line-height:1.45}
+  code,.mono{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:.92em}
+  header.band{position:sticky;top:0;z-index:20;background:var(--surface);color:var(--ink);border-bottom:1px solid var(--hairline);padding:22px 28px;
+    display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap}
+  header.band h1{margin:0;font-size:21px;font-weight:750;letter-spacing:.2px}
+  header.band p{margin:2px 0 0;font-size:12.5px;opacity:.75}
+  .badge{font-size:10.5px;letter-spacing:2px;border:1px solid currentColor;border-opacity:.35;
+         border-radius:999px;padding:4px 12px;opacity:.8}
+  #themeBtn{cursor:pointer;background:transparent;border:1px solid currentColor;color:inherit;
+            border-radius:8px;padding:6px 10px;font-size:12px;opacity:.85}
+  main{max-width:1220px;margin:0 auto;padding:22px 18px 34px}
+  .card{background:var(--surface);border:1px solid var(--ring);border-radius:14px;padding:16px 18px}
+  .card h2{margin:0 0 12px;font-size:11px;letter-spacing:1.6px;color:var(--ink-2);font-weight:750}
+
+  .split{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+  @media (max-width:900px){.split{grid-template-columns:1fr}}
+  .model{border:1.5px solid;border-radius:12px;padding:12px;display:flex;flex-direction:column;gap:10px}
+  .model.sidecar{border-color:var(--data);background:var(--data-t)}
+  .model.ambient{border-color:var(--amb);background:var(--amb-t);border-style:dashed}
+  .model h3{margin:0;font-size:14px}
+  .model.sidecar h3{color:var(--data-ink)}
+  .model.ambient h3{color:var(--amb-ink)}
+  .path{display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:10.5px}
+  .hop{background:var(--surface);border:1px solid var(--hairline);border-radius:8px;
+       padding:5px 8px;text-align:center;line-height:1.3}
+  .hop b{font-size:11px}
+  .hop small{display:block;font-size:8.5px;color:var(--ink-2)}
+  .wire{color:var(--ink-2);font-size:13px}
+  .facts{font-size:11px;color:var(--ink)}
+  .facts li{margin:3px 0}
+  ul{padding-left:18px}
+
+  table.cmp{width:100%;border-collapse:collapse;font-size:11.5px;margin-top:14px}
+  table.cmp th{text-align:left;font-size:10.5px;letter-spacing:1px;color:var(--ink-2);
+    border-bottom:2px solid var(--hairline);padding:8px 6px}
+  table.cmp td{border-top:1px solid var(--hairline);padding:7px 6px;vertical-align:top}
+  table.cmp td:first-child{font-weight:700;white-space:nowrap}
+  .ok{color:var(--good);font-weight:700}
+  .warn{color:#b45309;font-weight:700}
+  :root[data-theme="dark"] .warn{color:#fbb315}
+
+  .grid-2{display:grid;grid-template-columns:minmax(0,7fr) minmax(280px,5fr);gap:18px;margin-top:16px}
+  @media (max-width:980px){.grid-2{grid-template-columns:1fr}}
+  .rail{display:flex;flex-direction:column;gap:14px}
+  .what{background:var(--ink);color:var(--plane);border:none}
+  :root[data-theme="dark"] .what{background:#191919;color:#efefef;border:1px solid #303030}
+  .what h2{color:#9c9c9c}
+  ul.tight{margin:6px 0 2px;padding-left:18px;font-size:12.5px}
+  ul.tight li{margin:4px 0}
+  .mig{counter-reset:m;list-style:none;margin:6px 0 0;padding:0;font-size:12px}
+  .mig li{position:relative;padding-left:30px;margin:7px 0}
+  .mig li::before{counter-increment:m;content:counter(m);position:absolute;left:0;top:-2px;
+    width:20px;height:20px;border-radius:50%;background:var(--amb);color:#fff;
+    font-size:11px;font-weight:700;display:flex;align-items:center;justify-content:center}
+  footer.ports{margin-top:18px}
+  .portrow{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
+  .port{border:1px solid var(--hairline);background:var(--surface);border-radius:999px;
+        padding:6px 13px;font-size:11.5px}
+  .port b{color:var(--control-ink)}
+  .foot-note{font-size:11px;color:var(--ink-2);margin-top:12px}
+
+  .topicnav select{cursor:pointer;background:transparent;color:inherit;
+    border:1px solid currentColor;border-radius:8px;padding:6px 8px;font-size:12px;
+    opacity:.92;max-width:190px;font-family:inherit}
+  .topicnav select option{color:#191919;background:#ffffff}
+</style>
+</head>
+<body>
+
+<header class="band">
+  <div>
+    <h1>OSSM 3: sidecar vs ambient</h1>
+    <p>Two data planes, one control plane: what changes, what doesn't, and how to choose</p>
+  </div>
+  <div style="display:flex;gap:12px;align-items:center">
+    <nav class="topicnav" aria-label="Series navigation"><select onchange="if(this.value)location.href=this.value" aria-label="Go to topic or home"><option value="../index.html">⌂ All topics</option><option value="../architecture/architecture.html">Architecture</option><option value="../install-upgrade/install-upgrade.html">Install & upgrade</option><option value="../sidecar-vs-ambient/sidecar-vs-ambient.html" selected>Sidecar vs ambient</option><option value="../xds/xds.html">xDS: the push pipeline</option><option value="../observability-tracing/observability-tracing.html">Observability & tracing</option><option value="../request-flows/request-flows.html">Request flows</option></select></nav><span class="badge">CHEATSHEET · OSSM 3</span>
+    <button id="themeBtn" title="Toggle light / dark">◐ theme</button>
+  </div>
+</header>
+
+<main>
+  <!-- ============ the two paths ============ -->
+  <section class="card">
+    <h2>Same request · two paths</h2>
+    <div class="split">
+      <div class="model sidecar">
+        <h3>Sidecar (per pod)</h3>
+        <div class="path">
+          <div class="hop"><b>client</b><small>envoy out :15001</small></div>
+          <div class="wire">→</div>
+          <div class="hop"><b>net</b><small>mTLS</small></div>
+          <div class="wire">→</div>
+          <div class="hop"><b>envoy in :15006</b><small>LB · retry · authz</small></div>
+          <div class="wire">→</div>
+          <div class="hop"><b>app :8080</b></div>
+        </div>
+        <ul class="facts">
+          <li>iptables REDIRECT (Istio CNI) hijacks traffic into the sidecar</li>
+          <li>L7 policy/telemetry <b>on every hop</b>, per pod</li>
+          <li>Memory/CPU tax per pod; no restart, no waypoint to manage</li>
+          <li>The SM2-proven model; default in SM3</li>
+        </ul>
+      </div>
+      <div class="model ambient">
+        <h3>Ambient (per node) · CORE GA IN SM3.2</h3>
+        <div class="path">
+          <div class="hop"><b>client app</b><small>no sidecar</small></div>
+          <div class="wire">→</div>
+          <div class="hop"><b>ztunnel (node)</b><small>L4 mTLS · HBONE :15008</small></div>
+          <div class="wire">→</div>
+          <div class="hop"><b>waypoint</b><small>L7, optional · Envoy</small></div>
+          <div class="wire">→</div>
+          <div class="hop"><b>server app</b></div>
+        </div>
+        <ul class="facts">
+          <li>ztunnel: node-level L4 (mTLS, telemetry, L4 authz): tiny footprint</li>
+          <li>Waypoint: per service/ns L7 proxy (HTTP routing, L7 authz, retries)</li>
+          <li>No per-pod proxy; traffic absorbed at node boundary</li>
+          <li>HBONE tunnel between ztunnels (mTLS, :15008)</li>
+        </ul>
+      </div>
+    </div>
+
+    <table class="cmp">
+      <thead><tr><th></th><th>SIDECAR</th><th>AMBIENT</th></tr></thead>
+      <tbody>
+        <tr><td>Injection</td><td>ns label <code>istio.io/rev</code> + mutating webhook</td><td><code>istio.io/dataplane-mode=ambient</code> on ns (check SM3.x docs)</td></tr>
+        <tr><td>L7 features</td><td>Always on, per pod</td><td>Only where a waypoint exists; else L4 only</td></tr>
+        <tr><td>Resource cost</td><td>~1 extra container + CPU/RAM per pod</td><td>ztunnel per node + waypoint per SA/ns, shared</td></tr>
+        <tr><td>Pod restarts</td><td>Needed for inject/revision switch</td><td>Not needed for L4; waypoint changes are independent</td></tr>
+        <tr><td>mTLS</td><td>envoy ↔ envoy</td><td>ztunnel ↔ ztunnel (HBONE); waypoint terminates on L7 path</td></tr>
+        <tr><td>AuthzPolicy</td><td>L4 + L7 in one place</td><td>L4 at ztunnel; L7 rules require waypoint</td></tr>
+        <tr><td>Maturity</td><td><span class="ok">GA</span> (all SM3 releases)</td><td><span class="ok">Core GA in SM3.2</span> · TP in SM3.1, DP in SM3.0 · Waypoint VS = TP · mixed ambient+sidecar ns = DP · sidecar-mesh coexist = NA</td></tr>
+        <tr><td>Blast radius</td><td>Per pod</td><td>Node-scoped (ztunnel); waypoint per targeting</td></tr>
+      </tbody>
+    </table>
+  </section>
+
+  <div class="grid-2">
+    <!-- migration path -->
+    <section class="card">
+      <h2>Migrating: sidecar → ambient (sketch)</h2>
+      <ol class="mig">
+        <li>Confirm: ambient needs OCP 4.19+ and SM3 operator ≥ 3.1.0; core GA since SM3.2 (3.1 = TP, 3.0 = DP)</li>
+        <li>Install ambient components (ztunnel, waypoints) via the SM3 install flow for ambient</li>
+        <li>Remove sidecar injection label from target ns; do not run ambient next to an existing sidecar mesh (unsupported, NA)</li>
+        <li>Set <code>istio.io/dataplane-mode=ambient</code>; roll workloads if docs say so</li>
+        <li>Verify L4 path (mTLS, telemetry via ztunnel); then add waypoints only where L7 needed</li>
+        <li>Compare graphs in Kiali before widening; keep sidecar namespaces out of scope until proven</li>
+      </ol>
+      <p class="foot-note">Exact labels/CRs for ambient differ across SM3 minors: treat steps above as orientation, not runbook.</p>
+
+      <h2 style="margin-top:18px">WHEN TO PICK</h2>
+      <table class="cmp" style="margin-top:6px">
+        <tbody>
+          <tr><td>Default</td><td>Sidecar: feature-complete, support-known, Kiali-complete</td></tr>
+          <tr><td>Edge case</td><td>Ambient when per-pod tax is unacceptable and preview risk is understood</td></tr>
+          <tr><td>Mixed</td><td>Mixing ambient + sidecar namespaces in one mesh: Developer Preview in SM3.3, not production guidance; coexist with existing sidecar mesh: not supported (NA)</td></tr>
+        </tbody>
+      </table>
+    </section>
+
+    <!-- rail -->
+    <aside class="rail">
+      <section class="card what">
+        <h2>Decision in one line</h2>
+        <p style="font-size:13px;margin:4px 0 2px"><b>Sidecar</b>: full L7 everywhere, pay per pod.<br><b>Ambient</b>: pay per node, opt into L7 where needed.</p>
+      </section>
+      <section class="card">
+        <h2>What stays the same</h2>
+        <ul class="tight">
+          <li>istiod, revisions, xDS, <code>istio.io/rev</code> labeling</li>
+          <li>Gateways, VirtualService, DestinationRule, PeerAuthentication, AuthorizationPolicy</li>
+          <li>Kiali, Telemetry API, mTLS identity model (SPIRE-free in both)</li>
+        </ul>
+      </section>
+      <section class="card">
+        <h2>Gotchas</h2>
+        <ul class="tight">
+          <li>Ambient L4 ≠ sidecar L7: port-level L4 authz only, until waypoint</li>
+          <li>Waypoint placement is per service-account or per ns: plan it</li>
+          <li>Sidecar-mode <code>AuthorizationPolicy</code> with <code>targetPort</code> behaves differently ambient</li>
+          <li>Debugging differs: <code>istioctl proxy-status</code> shows sidecars; ztunnel uses its own admin/logs</li>
+        </ul>
+      </section>
+    </aside>
+  </div>
+
+  <footer class="card ports">
+    <h2>Ports worth memorizing</h2>
+    <div class="portrow">
+      <span class="port"><b>15001</b> sidecar outbound</span>
+      <span class="port"><b>15006</b> sidecar inbound</span>
+      <span class="port"><b>15008</b> HBONE (ztunnel)</span>
+      <span class="port"><b>15090</b> sidecar metrics</span>
+      <span class="port"><b>15020</b> agent / probes</span>
+    </div>
+    <p class="foot-note">DRAFT v0 · tune in dedicated session. Ambient GA status verified vs SM3.2/3.3 feature support tables (ambient core GA since SM3.2; SM3.1 = TP, SM3.0 = DP). Note: 3.2/3.3 install-chapter prose still says "remains a Technology Preview feature", stale vs the tables. OCP 4.19+ required. Table cells simplified: real selection depends on policy granularity, not only cost.</p>
+  </footer>
+</main>
+
+<script>
+  const root = document.documentElement;
+  document.getElementById('themeBtn').addEventListener('click', () => {
+    const cur = root.dataset.theme ||
+      (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+    root.dataset.theme = cur === 'dark' ? 'light' : 'dark';
+  });
+</script>
+</body>
+</html>

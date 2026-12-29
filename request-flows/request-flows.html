@@ -1,0 +1,245 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>OSSM 3: request flows, basic → advanced</title>
+<!-- DRAFT v0: tune in dedicated session -->
+<style>
+  :root{
+    --plane:#f9f9f9; --surface:#ffffff; --ink:#191919; --ink-2:#666666;
+    --hairline:#e7e7e7; --ring:rgba(11,11,11,.10);
+    --control:#257de0; --control-t:#eaf3fe; --control-ink:#1757ac;
+    --data:#00a888;    --data-t:#e9f9f0;    --data-ink:#0b5c48;
+    --obs:#f47230;     --obs-t:#fdf2e7;     --obs-ink:#a63c00;
+    --amb:#6a4ce2;     --amb-t:#f4f2fe;     --amb-ink:#4b32a8;
+    --good:#0aac23;    --warn:#fbb315;      --bad:#dc3c3d;
+  }
+  :root[data-theme="dark"]{ color-scheme:dark;
+    --plane:#0b0b0b; --surface:#191919; --ink:#efefef; --ink-2:#9c9c9c;
+    --hairline:#303030; --ring:rgba(255,255,255,.12);
+    --control:#338ced; --control-t:#16283c; --control-ink:#8fc2f5;
+    --data:#00a888;    --data-t:#12312a;    --data-ink:#7fe0c3;
+    --obs:#e76624;     --obs-t:#33231a;     --obs-ink:#f2a679;
+    --amb:#9887ef;     --amb-t:#241f3d;     --amb-ink:#c3b8f7;
+    --good:#0aac23;    --warn:#fbb315;      --bad:#eb6263;
+  }
+  @media (prefers-color-scheme: dark){
+    :root:not([data-theme="light"]){ color-scheme:dark;
+      --plane:#0b0b0b; --surface:#191919; --ink:#efefef; --ink-2:#9c9c9c;
+      --hairline:#303030; --ring:rgba(255,255,255,.12);
+      --control:#338ced; --control-t:#16283c; --control-ink:#8fc2f5;
+      --data:#00a888;    --data-t:#12312a;    --data-ink:#7fe0c3;
+      --obs:#e76624;     --obs-t:#33231a;     --obs-ink:#f2a679;
+      --amb:#9887ef;     --amb-t:#241f3d;     --amb-ink:#c3b8f7;
+      --good:#0aac23;    --warn:#fbb315;      --bad:#eb6263;
+    }
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--plane);color:var(--ink);
+       font-family:system-ui,-apple-system,"Segoe UI",sans-serif;line-height:1.45}
+  code,.mono{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:.92em}
+  header.band{position:sticky;top:0;z-index:20;background:var(--surface);color:var(--ink);border-bottom:1px solid var(--hairline);padding:22px 28px;
+    display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap}
+  header.band h1{margin:0;font-size:21px;font-weight:750;letter-spacing:.2px}
+  header.band p{margin:2px 0 0;font-size:12.5px;opacity:.75}
+  .badge{font-size:10.5px;letter-spacing:2px;border:1px solid currentColor;border-opacity:.35;
+         border-radius:999px;padding:4px 12px;opacity:.8}
+  #themeBtn{cursor:pointer;background:transparent;border:1px solid currentColor;color:inherit;
+            border-radius:8px;padding:6px 10px;font-size:12px;opacity:.85}
+  main{max-width:1220px;margin:0 auto;padding:22px 18px 34px}
+
+  .flows{display:grid;grid-template-columns:repeat(2,1fr);gap:14px}
+  @media (max-width:980px){.flows{grid-template-columns:1fr}}
+  .flowcard{background:var(--surface);border:1px solid var(--ring);border-radius:14px;padding:14px 16px}
+  .flowcard.wide{grid-column:1/-1}
+  .fh{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:8px}
+  .fh h3{margin:0;font-size:14px}
+  .lvl{font-size:9px;font-weight:750;letter-spacing:1.5px;border-radius:999px;padding:3px 10px;white-space:nowrap}
+  .lvl.b{background:var(--data-t);color:var(--data-ink);border:1px solid var(--data)}
+  .lvl.i{background:#fff7dd;color:#8a5a00;border:1px solid var(--warn)}
+  .lvl.a{background:#fdeaea;color:#8f1f1f;border:1px solid var(--bad)}
+  :root[data-theme="dark"] .lvl.i{background:#3a2f10;color:#ffd479}
+  :root[data-theme="dark"] .lvl.a{background:#3a1616;color:#ff9a9a}
+
+  .path{display:flex;align-items:center;gap:5px;flex-wrap:wrap;font-size:10px;margin:6px 0}
+  .hop{background:var(--plane);border:1px solid var(--hairline);border-radius:8px;
+       padding:4px 7px;text-align:center;line-height:1.3}
+  .hop b{font-size:10.5px}
+  .hop small{display:block;font-size:8px;color:var(--ink-2)}
+  .hop.svc{border-color:var(--control);background:var(--control-t)}
+  .hop.ext{border-style:dashed;border-color:var(--obs)}
+  .wire{color:var(--ink-2);font-size:12px}
+  .meta{font-size:10px;color:var(--ink-2);margin-top:6px}
+  .meta b{color:var(--ink)}
+  .flowcard ul{margin:6px 0 0;padding-left:17px;font-size:11.5px}
+  .flowcard li{margin:2px 0}
+  .objects{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+  .obj{font-family:ui-monospace,Menlo,monospace;font-size:9.5px;border:1px solid var(--hairline);
+       border-radius:6px;padding:2px 7px;background:var(--plane);color:var(--control-ink)}
+
+  footer.ports{margin-top:18px}
+  .card{background:var(--surface);border:1px solid var(--ring);border-radius:14px;padding:16px 18px}
+  .card h2{margin:0 0 10px;font-size:11px;letter-spacing:1.6px;color:var(--ink-2);font-weight:750}
+  .foot-note{font-size:11px;color:var(--ink-2);margin-top:10px}
+
+  .topicnav select{cursor:pointer;background:transparent;color:inherit;
+    border:1px solid currentColor;border-radius:8px;padding:6px 8px;font-size:12px;
+    opacity:.92;max-width:190px;font-family:inherit}
+  .topicnav select option{color:#191919;background:#ffffff}
+</style>
+</head>
+<body>
+
+<header class="band">
+  <div>
+    <h1>OSSM 3: request flows, basic → advanced</h1>
+    <p>Seven flows, one mesh: flip one object at a time and watch Kiali</p>
+  </div>
+  <div style="display:flex;gap:12px;align-items:center">
+    <nav class="topicnav" aria-label="Series navigation"><select onchange="if(this.value)location.href=this.value" aria-label="Go to topic or home"><option value="../index.html">⌂ All topics</option><option value="../architecture/architecture.html">Architecture</option><option value="../install-upgrade/install-upgrade.html">Install & upgrade</option><option value="../sidecar-vs-ambient/sidecar-vs-ambient.html">Sidecar vs ambient</option><option value="../xds/xds.html">xDS: the push pipeline</option><option value="../observability-tracing/observability-tracing.html">Observability & tracing</option><option value="../request-flows/request-flows.html" selected>Request flows</option></select></nav><span class="badge">CHEATSHEET · OSSM 3</span>
+    <button id="themeBtn" title="Toggle light / dark">◐ theme</button>
+  </div>
+</header>
+
+<main>
+  <div class="flows">
+
+    <!-- 1 · L4 passthrough -->
+    <section class="flowcard">
+      <div class="fh"><h3>1 · Pod → pod, mTLS passthrough</h3><span class="lvl b">BASIC</span></div>
+      <div class="path">
+        <div class="hop"><b>app</b></div><div class="wire">→</div>
+        <div class="hop svc"><b>envoy (out)</b><small>:15001</small></div><div class="wire">→</div>
+        <div class="hop"><b>mTLS</b></div><div class="wire">→</div>
+        <div class="hop svc"><b>envoy (in)</b><small>:15006</small></div><div class="wire">→</div>
+        <div class="hop"><b>app</b></div>
+      </div>
+      <ul>
+        <li>Works out of the box once both pods injected: no Istio CR for the traffic itself</li>
+        <li>TCP-level: no routing decisions, no retries, no L7 visibility beyond bytes</li>
+        <li>Kiali shows edges + mTLS padlock</li>
+      </ul>
+      <div class="objects"><span class="obj">PeerAuthentication (opt.)</span><span class="obj">ServiceEntry</span></div>
+    </section>
+
+    <!-- 2 · canary -->
+    <section class="flowcard">
+      <div class="fh"><h3>2 · Canary 90 / 10</h3><span class="lvl i">INTERMEDIATE</span></div>
+      <div class="path">
+        <div class="hop"><b>client</b></div><div class="wire">→</div>
+        <div class="hop svc"><b>envoy</b><small>route: weights</small></div><div class="wire">→</div>
+        <div class="hop svc"><b>subset v1</b><small>90%</small></div>
+        <div class="hop svc"><b>subset v2</b><small>10%</small></div>
+      </div>
+      <ul>
+        <li><code>DestinationRule</code> declares subsets (label <code>version=v1|v2</code>)</li>
+        <li><code>VirtualService</code> sets <code>weight</code> per subset; shift in 10% steps, watch Kiali</li>
+        <li>No app changes; traffic split is config, not deploys</li>
+      </ul>
+      <div class="objects"><span class="obj">VirtualService</span><span class="obj">DestinationRule</span></div>
+    </section>
+
+    <!-- 3 · retries/timeouts -->
+    <section class="flowcard">
+      <div class="fh"><h3>3 · Retries, timeouts, outlier detection</h3><span class="lvl i">INTERMEDIATE</span></div>
+      <div class="path">
+        <div class="hop"><b>client</b></div><div class="wire">→</div>
+        <div class="hop svc"><b>envoy</b><small>timeout 5s · retry 3×, perTry 1s</small></div><div class="wire">→</div>
+        <div class="hop svc"><b>svc</b><small>healthy endpoints</small></div>
+      </div>
+      <ul>
+        <li><code>retries.attempts</code> + <code>perTryTimeout</code> + route <code>timeout</code> (overall)</li>
+        <li><code>outlierDetection</code> in DR: eject pod after N consecutive 5xx</li>
+        <li>Retries are not free: retry budget + hedging awareness; don't stack with app-level retries</li>
+      </ul>
+      <div class="objects"><span class="obj">VirtualService</span><span class="obj">DestinationRule</span></div>
+    </section>
+
+    <!-- 4 · fault injection -->
+    <section class="flowcard">
+      <div class="fh"><h3>4 · Fault injection (chaos on purpose)</h3><span class="lvl i">INTERMEDIATE</span></div>
+      <div class="path">
+        <div class="hop"><b>client</b></div><div class="wire">→</div>
+        <div class="hop svc"><b>envoy</b><small>abort 503 @0.1% · delay 5s @1%</small></div><div class="wire">→</div>
+        <div class="hop svc"><b>svc</b></div>
+      </div>
+      <ul>
+        <li>Same VirtualService route: <code>fault.abort</code> / <code>fault.delay</code> with percentages</li>
+        <li>Scope to a test header (<code>match.headers</code>) to avoid blasting real users</li>
+        <li>Validate retry + timeout + circuit-breaker behavior you tuned in flow 2 and 3</li>
+      </ul>
+      <div class="objects"><span class="obj">VirtualService</span></div>
+    </section>
+
+    <!-- 5 · ingress -->
+    <section class="flowcard">
+      <div class="fh"><h3>5 · Ingress: Route → gateway → mesh</h3><span class="lvl i">INTERMEDIATE</span></div>
+      <div class="path">
+        <div class="hop ext"><b>Route (TLS edge)</b></div><div class="wire">→</div>
+        <div class="hop svc"><b>ingress gateway</b><small>Envoy · :443</small></div><div class="wire">→</div>
+        <div class="hop svc"><b>VirtualService</b></div><div class="wire">→</div>
+        <div class="hop"><b>subset</b></div>
+      </div>
+      <ul>
+        <li>OpenShift Route terminates edge TLS and points at the ingress gateway Service</li>
+        <li>Gateway (host + port + credentialName) opens 443; VirtualService binds <code>gateways: [my-gw]</code></li>
+        <li>Gateway API alternative: <code>Gateway</code> + <code>HTTPRoute</code> (support varies by SM3 minor)</li>
+      </ul>
+      <div class="objects"><span class="obj">Gateway</span><span class="obj">VirtualService</span><span class="obj">Route</span><span class="obj">DestinationRule</span></div>
+    </section>
+
+    <!-- 6 · egress -->
+    <section class="flowcard">
+      <div class="fh"><h3>6 · Egress to the outside world</h3><span class="lvl a">ADVANCED</span></div>
+      <div class="path">
+        <div class="hop"><b>app</b></div><div class="wire">→</div>
+        <div class="hop svc"><b>envoy</b><small>ServiceEntry resolves DNS</small></div><div class="wire">→</div>
+        <div class="hop svc"><b>egress gateway</b><small>optional · TLS origination</small></div><div class="wire">→</div>
+        <div class="hop ext"><b>api.external.com</b></div>
+      </div>
+      <ul>
+        <li><code>ServiceEntry</code> registers external host (ports, protocol, <code>resolution: DNS</code>)</li>
+        <li>With egress gateway: control egress IP, TLS certs, audit point; without it: sidecar dials directly</li>
+        <li>TLS origination at gateway (<code>SIMPLE</code> mode + credentialName) for HTTPS backends that need client certs</li>
+        <li>Consider <code>outboundTrafficPolicy: REGISTRY_ONLY</code> to force all egress through declaration</li>
+      </ul>
+      <div class="objects"><span class="obj">ServiceEntry</span><span class="obj">Gateway (egress)</span><span class="obj">DestinationRule</span><span class="obj">VirtualService</span><span class="obj">Sidecar</span></div>
+    </section>
+
+    <!-- 7 · security chain -->
+    <section class="flowcard wide">
+      <div class="fh"><h3>7 · Lockdown: JWT in, deny-all, allow-one</h3><span class="lvl a">ADVANCED</span></div>
+      <div class="path">
+        <div class="hop ext"><b>client</b><small>Authorization: Bearer …</small></div><div class="wire">→</div>
+        <div class="hop svc"><b>envoy ingress/sidecar</b><small>RequestAuthentication: verify JWT (issuer + JWKS)</small></div><div class="wire">→</div>
+        <div class="hop svc"><b>AuthorizationPolicy #1</b><small>deny-all (empty spec)</small></div><div class="wire">→</div>
+        <div class="hop svc"><b>AuthorizationPolicy #2</b><small>allow: principal = svc accounts holding tokens for this svc</small></div><div class="wire">→</div>
+        <div class="hop"><b>app</b></div>
+      </div>
+      <ul>
+        <li><code>RequestAuthentication</code> validates signature + issuer + expiry; it does <b>not</b> authorize by itself: pair with AuthZ</li>
+        <li>Deny-all first (<code>kind: AuthorizationPolicy</code>, no rules), then allowlist by <code>principals</code>, <code>requestPrincipals</code> (JWT claims), or <code>namespaces</code></li>
+        <li>Defense in depth beats one big rule: gateway JWT check + sidecar AuthZ = two independent enforcement points</li>
+        <li>Test with <code>curl -H "Authorization: Bearer …"</code> against both paths (allowed and denied) before tightening further</li>
+      </ul>
+      <div class="objects"><span class="obj">RequestAuthentication</span><span class="obj">AuthorizationPolicy</span><span class="obj">Gateway</span><span class="obj">PeerAuthentication STRICT</span></div>
+    </section>
+  </div>
+
+  <footer class="card ports" style="margin-top:16px">
+    <h2>How to practice</h2>
+    <p class="foot-note" style="margin-top:0">Apply flows in order on a test namespace, one at a time: inject pods → confirm flow 1 on Kiali → add DR/VS subsets (flow 2) → flip weights while watching <code>istio_requests_total</code> split → add flow 3 timeout → inject flow 4 fault and see retries absorb it → lock down with flow 7 last (it blocks everything). All diagrams are sidecar-mode; ambient equivalents differ at L4 (ztunnel) and only for L7 via waypoints. DRAFT v0 · tune in dedicated session · verify object fields against your SM3.x reference docs.</p>
+  </footer>
+</main>
+
+<script>
+  const root = document.documentElement;
+  document.getElementById('themeBtn').addEventListener('click', () => {
+    const cur = root.dataset.theme ||
+      (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+    root.dataset.theme = cur === 'dark' ? 'light' : 'dark';
+  });
+</script>
+</body>
+</html>

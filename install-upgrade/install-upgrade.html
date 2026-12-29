@@ -1,0 +1,403 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>OSSM 3: install &amp; upgrade</title>
+<!-- doc-checked 2026-12-29 vs SM 3.5 -->
+<style>
+  :root{
+    --plane:#f9f9f9; --surface:#ffffff; --ink:#191919; --ink-2:#666666;
+    --hairline:#e7e7e7; --ring:rgba(11,11,11,.10);
+    --control:#257de0; --control-t:#eaf3fe; --control-ink:#1757ac;
+    --data:#00a888;    --data-t:#e9f9f0;
+    --obs:#f47230;     --obs-t:#fdf2e7;     --obs-ink:#a63c00;
+    --warn:#fbb315;    --warn-t:#fdf3d8;    --bad:#dc3c3d;       --good:#0aac23;
+    --mode-install:#257de0; --mode-install-t:#eaf3fe; --mode-install-ink:#1757ac;
+    --mode-upgrade:#fbb315; --mode-upgrade-t:#fdf3d8; --mode-upgrade-ink:#241c00;
+  }
+  :root[data-theme="dark"]{ color-scheme:dark;
+    --plane:#0b0b0b; --surface:#191919; --ink:#efefef; --ink-2:#9c9c9c;
+    --hairline:#303030; --ring:rgba(255,255,255,.12);
+    --control:#338ced; --control-t:#16283c; --control-ink:#8fc2f5;
+    --data:#00a888;    --data-t:#12312a;
+    --obs:#e76624;     --obs-t:#33231a;     --obs-ink:#f2a679;
+    --warn:#fbb315;    --warn-t:#2b2410;    --bad:#eb6263;       --good:#0aac23;
+    --mode-install:#338ced; --mode-install-t:#16283c; --mode-install-ink:#8fc2f5;
+    --mode-upgrade:#fbb315; --mode-upgrade-t:#2b2410; --mode-upgrade-ink:#241c00;
+  }
+  @media (prefers-color-scheme: dark){
+    :root:not([data-theme="light"]){ color-scheme:dark;
+      --plane:#0b0b0b; --surface:#191919; --ink:#efefef; --ink-2:#9c9c9c;
+      --hairline:#303030; --ring:rgba(255,255,255,.12);
+      --control:#338ced; --control-t:#16283c; --control-ink:#8fc2f5;
+      --data:#00a888;    --data-t:#12312a;
+      --obs:#e76624;     --obs-t:#33231a;     --obs-ink:#f2a679;
+      --warn:#fbb315;    --warn-t:#2b2410;    --bad:#eb6263;       --good:#0aac23;
+      --mode-install:#338ced; --mode-install-t:#16283c; --mode-install-ink:#8fc2f5;
+      --mode-upgrade:#fbb315; --mode-upgrade-t:#2b2410; --mode-upgrade-ink:#241c00;
+    }
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--plane);color:var(--ink);
+       font-family:system-ui,-apple-system,"Segoe UI",sans-serif;line-height:1.45}
+  code,.mono{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:.92em}
+  header.band{position:sticky;top:0;z-index:20;background:var(--surface);color:var(--ink);border-bottom:1px solid var(--hairline);padding:22px 28px;
+    display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap}
+  header.band h1{margin:0;font-size:21px;font-weight:750;letter-spacing:.2px}
+  header.band p{margin:2px 0 0;font-size:12.5px;opacity:.75}
+  .badge{font-size:10.5px;letter-spacing:2px;border:1px solid currentColor;border-opacity:.35;
+         border-radius:999px;padding:4px 12px;opacity:.8}
+  #themeBtn{cursor:pointer;background:transparent;border:1px solid currentColor;color:inherit;
+            border-radius:8px;padding:6px 10px;font-size:12px;opacity:.85}
+  main{max-width:1220px;margin:0 auto;padding:22px 18px 34px}
+  .layout{display:grid;grid-template-columns:minmax(0,7fr) minmax(280px,5fr);gap:18px}
+  @media (max-width:980px){.layout{grid-template-columns:1fr}}
+  .card{background:var(--surface);border:1px solid var(--ring);border-radius:14px;padding:16px 18px}
+  .card h2{margin:0 0 12px;font-size:11px;letter-spacing:1.6px;color:var(--ink-2);font-weight:750}
+
+  /* step pipeline */
+  .steps{display:flex;flex-wrap:wrap;gap:6px;align-items:stretch}
+  .step{flex:1 1 120px;min-width:108px;border:1.5px solid var(--mode-install);background:var(--mode-install-t);
+    border-radius:10px;padding:8px 10px;font-size:11px;position:relative}
+  .step b{display:block;font-size:12px;margin-bottom:2px}
+  .step .n{position:absolute;top:-9px;left:-9px;width:20px;height:20px;border-radius:50%;
+    background:var(--mode-install);color:#fff;font-size:10.5px;font-weight:700;
+    display:flex;align-items:center;justify-content:center}
+  .step small{color:var(--ink-2);font-size:9.5px}
+  .pularrow{color:var(--ink-2);align-self:center;font-size:14px}
+
+  .install-card{background:var(--mode-install-t)}
+  .install-card .step{background:var(--surface)}
+  .install-card h2{border-left:4px solid var(--mode-install);padding-left:9px}
+  .upgrade-card{background:var(--mode-upgrade-t)}
+  .upgrade-card h2{border-left:4px solid var(--mode-upgrade);padding-left:9px}
+  .upgrade-card .step{border-color:var(--mode-upgrade);background:var(--surface)}
+  .upgrade-card .step .n{background:var(--mode-upgrade);color:var(--mode-upgrade-ink)}
+  .meshwarn{margin:10px 0 12px;border:1.5px dashed var(--bad);border-radius:10px;
+    padding:8px 12px;font-size:11.5px;background:transparent;overflow-wrap:anywhere}
+  .meshwarn b{color:var(--bad)}
+  .vsteps{display:flex;flex-direction:column;gap:8px;margin:8px 0 2px}
+  .vstep{display:flex;gap:9px;align-items:flex-start}
+  .vstep .n{flex:0 0 20px;width:20px;height:20px;border-radius:50%;background:var(--mode-upgrade);
+    color:var(--mode-upgrade-ink);font-size:10.5px;font-weight:700;display:flex;align-items:center;
+    justify-content:center;margin-top:1px}
+  .vstep div{font-size:11.5px;overflow-wrap:anywhere}
+  .vstep small{color:var(--ink-2);font-size:9.5px;display:block}
+  .vstep small a{color:var(--control-ink);font-weight:700;text-decoration:none}
+  .vstep small a:hover{text-decoration:underline}
+  .card-sub{font-size:10.5px;color:var(--ink-2);margin:-6px 0 12px 13px}
+  .upg{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  @media (max-width:720px){.upg{grid-template-columns:1fr}}
+  .rev{border:1.5px solid var(--hairline);border-radius:10px;padding:10px;
+    display:flex;flex-direction:column}
+  .rev .vsteps{flex:1}
+  .rev h3{margin:0 0 6px;font-size:12px;display:flex;justify-content:space-between;align-items:center}
+  .pill{font-size:9px;font-weight:750;letter-spacing:1px;border-radius:999px;padding:2px 8px}
+  .pill.cur{background:var(--mode-install-t);color:var(--mode-install-ink);border:1px solid var(--mode-install)}
+  .pill.new{background:var(--data-t);color:#0b5c48;border:1px solid var(--data)}
+  :root[data-theme="dark"] .pill.new{color:#7fe0c3}
+  .skip{margin-top:10px;border:1.5px dashed var(--data);border-radius:10px;
+    padding:8px 12px;font-size:11px;background:transparent}
+  .skip b{color:#0b5c48}
+  :root[data-theme="dark"] .skip b{color:#7fe0c3}
+  @media (prefers-color-scheme: dark){ :root:not([data-theme="light"]) .skip b{color:#7fe0c3} }
+  .skip ul{margin:5px 0 0;padding-left:17px}
+  .skip li{margin:3px 0;overflow-wrap:anywhere}
+  .skip .card-docs{margin-top:8px}
+  .rollback{margin-top:10px;border:1.5px dashed var(--mode-upgrade);border-radius:10px;
+    padding:8px 10px;font-size:11.5px;background:transparent;overflow-wrap:anywhere}
+
+  /* mesh mode toggle (sidecar vs ambient) */
+  .mode-toggle{display:flex;gap:8px;margin:0 0 14px;flex-wrap:wrap}
+  .mode-btn{cursor:pointer;border:1.5px solid var(--hairline);background:var(--plane);color:var(--ink-2);
+    border-radius:10px;padding:8px 14px;font-size:12px;font-weight:700;font-family:inherit;text-align:left}
+  .mode-btn small{display:block;font-weight:500;font-size:9.5px;opacity:.75;margin-top:1px}
+  .mode-btn.is-active{border-color:var(--mode-install);color:var(--mode-install-ink);background:var(--mode-install-t)}
+  .only-ambient{display:none}
+  body[data-mode="ambient"] .only-sidecar{display:none}
+  body[data-mode="ambient"] .only-ambient{display:revert}
+  body[data-mode="ambient"] .upg{grid-template-columns:1fr}
+  body[data-mode="ambient"]{--mode-install:#6f769e;--mode-install-t:#eceef4;--mode-install-ink:#474e70;--mode-upgrade:#637f6c;--mode-upgrade-t:#e9efeb;--mode-upgrade-ink:#ffffff}
+  :root[data-theme="dark"] body[data-mode="ambient"]{--mode-install:#828bb4;--mode-install-t:#1e2230;--mode-install-ink:#b6bdd9;--mode-upgrade:#7e9a86;--mode-upgrade-t:#1d2620;--mode-upgrade-ink:#101f17}
+  @media (prefers-color-scheme: dark){:root:not([data-theme="light"]) body[data-mode="ambient"]{--mode-install:#828bb4;--mode-install-t:#1e2230;--mode-install-ink:#b6bdd9;--mode-upgrade:#7e9a86;--mode-upgrade-t:#1d2620;--mode-upgrade-ink:#101f17}}
+
+  .tile-yaml{margin-top:12px;border-top:1px dashed var(--ink-2);padding-top:8px}
+  .tile-yaml summary{list-style:none;cursor:pointer;font-size:9px;letter-spacing:1.4px;font-weight:750;color:var(--control-ink);user-select:none}
+  .tile-yaml summary::-webkit-details-marker{display:none}
+  .tile-yaml summary::after{content:"+";float:right}
+  .tile-yaml[open] summary::after{content:"–"}
+  .tile-yaml pre{margin:6px 0 0;background:var(--plane);border:1px solid var(--hairline);border-radius:6px;padding:7px 9px;font-size:8px;line-height:1.45;overflow-x:auto;white-space:pre}
+  .card-docs{margin-top:10px;font-size:9px;color:var(--ink-2)}
+  .card-docs a{color:var(--control-ink);text-decoration:none;font-weight:700}
+  .card-docs a:hover{text-decoration:underline}
+
+
+  /* rail */
+  .rail{display:flex;flex-direction:column;gap:14px}
+  .what{background:var(--plane);color:var(--ink);border:1px solid var(--ring)}
+  .what h2{color:var(--ink-2)}
+  ul.tight{margin:6px 0 2px;padding-left:18px;font-size:12.5px}
+  ul.tight li{margin:4px 0}
+  table.blocks{width:100%;border-collapse:collapse;font-size:12px;table-layout:fixed}
+  table.blocks td{border-top:1px solid var(--hairline);padding:5px 2px;vertical-align:top;overflow-wrap:anywhere}
+  table.blocks td:first-child{font-weight:700;padding-right:8px;width:36%}
+  .fail td{vertical-align:top}
+  .fail td:first-child{color:var(--bad);font-weight:700}
+  footer.ports{margin-top:18px}
+  .portrow{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+  .port{border:1px solid var(--hairline);background:var(--surface);border-radius:999px;
+        padding:4px 10px;font-size:10.5px}
+  .port b{color:var(--control-ink)}
+  .foot-note{font-size:11px;color:var(--ink-2);margin-top:12px}
+  .foot-note a{color:var(--control-ink);text-decoration:none}
+  .foot-note a:hover{text-decoration:underline}
+
+  .topicnav select{cursor:pointer;background:transparent;color:inherit;
+    border:1px solid currentColor;border-radius:8px;padding:6px 8px;font-size:12px;
+    opacity:.92;max-width:190px;font-family:inherit}
+  .topicnav select option{color:#191919;background:#ffffff}
+
+  .prevnext{display:flex;justify-content:space-between;gap:10px;margin-top:12px}
+  .pn{display:flex;flex-direction:column;gap:1px;text-decoration:none;
+    border:1px solid var(--ring);background:var(--surface);color:var(--ink);
+    border-radius:10px;padding:6px 12px;transition:border-color .15s}
+  .pn:hover{border-color:var(--control)}
+  .pn-dir{font-size:8.5px;letter-spacing:1.4px;color:var(--ink-2);font-weight:750}
+  .pn-name{font-size:11.5px}
+  .pn-next{text-align:right}
+</style>
+</head>
+<body>
+
+<header class="band">
+  <div>
+    <h1>OSSM 3: install &amp; upgrade</h1>
+    <p>Zero to mesh in 6 steps: and how to move it without dropping traffic</p>
+  </div>
+  <div style="display:flex;gap:12px;align-items:center">
+    <nav class="topicnav" aria-label="Series navigation"><select onchange="if(this.value)location.href=this.value" aria-label="Go to topic or home"><option value="../index.html">⌂ All topics</option><option value="../architecture/architecture.html">Architecture</option><option value="../install-upgrade/install-upgrade.html" selected>Install &amp; upgrade</option><option value="../sidecar-vs-ambient/sidecar-vs-ambient.html">Sidecar vs ambient</option><option value="../xds/xds.html">xDS: the push pipeline</option><option value="../observability-tracing/observability-tracing.html">Observability &amp; tracing</option><option value="../request-flows/request-flows.html">Request flows</option></select></nav><span class="badge">CHEATSHEET · OSSM 3</span>
+    <button id="themeBtn" title="Toggle light / dark">◐ theme</button>
+  </div>
+</header>
+
+<main>
+  <div class="mode-toggle" role="group" aria-label="Mesh mode">
+    <button class="mode-btn is-active" data-mode="sidecar" aria-pressed="true">Sidecar<small>Injected proxies · InPlace or RevisionBased · default</small></button>
+    <button class="mode-btn" data-mode="ambient" aria-pressed="false">Ambient<small>Node-level ztunnel, no sidecars · GA in SM 3.2 · InPlace only</small></button>
+  </div>
+  <div class="layout">
+    <!-- ============ left: the two cards ============ -->
+    <div style="display:flex;flex-direction:column;gap:18px;align-self:start">
+
+    <section class="card install-card">
+      <h2>Fresh install · 6 steps</h2>
+      <p class="card-sub"><span class="only-sidecar">From zero to meshed workloads, one time</span><span class="only-ambient">From zero to an ambient mesh, one time</span></p>
+      <div class="steps">
+        <div class="step"><span class="n">1</span><b>Subscribe</b><small>Software Catalog (Ecosystem): <i>OpenShift Service Mesh 3</i>, channel <code>stable</code> or <code>stable-3.5</code></small></div>
+        <div class="pularrow">→</div>
+        <div class="step"><span class="n">2</span><b>Operator up</b><small>Pod in <code>openshift-operators</code> (All namespaces mode, default)</small></div>
+        <div class="pularrow">→</div>
+        <div class="step"><span class="n">3</span><b><span class="only-sidecar">Istio + IstioCNI</span><span class="only-ambient">Istio + CNI + ZTunnel</span></b><small><span class="only-sidecar">Create projects <code>istio-system</code> / <code>istio-cni</code> + both CRs (Istio, IstioCNI), you create them, example below</span><span class="only-ambient">Create projects <code>istio-system</code> / <code>istio-cni</code> / <code>ztunnel</code> + three CRs (Istio, IstioCNI, ZTunnel), all <code>profile: ambient</code>, you create them, example below</span></small></div>
+        <div class="pularrow">→</div>
+        <div class="step"><span class="n">4</span><b>Control plane up</b><small><span class="only-sidecar">Operator creates <code>IstioRevision</code>; CNI DaemonSet on <b>every</b> node</span><span class="only-ambient">Operator creates <code>IstioRevision</code>; CNI and ZTunnel DaemonSets on <b>every</b> node</span></small></div>
+        <div class="pularrow">→</div>
+        <div class="step"><span class="n">5</span><b>Label ns</b><small><span class="only-sidecar"><code>istio.io/rev=&lt;rev&gt;</code> · or <code>istio-injection=enabled</code> for an InPlace revision named <code>default</code><br>With <code>discoverySelectors</code>: namespaces with workloads also need the selector label (docs use <code>istio-discovery=enabled</code>); same label on <code>istio-system</code> (+ <code>istio-cni</code>/<code>ztunnel</code> in ambient)</span><span class="only-ambient"><code>istio.io/dataplane-mode=ambient</code> · no injection label; pods stay sidecar-free<br>With <code>discoverySelectors</code>: workload namespaces need the selector label too (docs use <code>istio-discovery=enabled</code>); same label on <code>istio-system</code>, <code>istio-cni</code> and <code>ztunnel</code></span></small></div>
+        <div class="pularrow">→</div>
+        <div class="step"><span class="n">6</span><b>Verify</b><small><span class="only-sidecar"><code>oc get istio</code> → Healthy · <code>istioctl proxy-status</code> → all SYNCED</span><span class="only-ambient"><code>oc get istio,istiocni,ztunnel</code> → Healthy · <code>istioctl proxy-status</code> → all SYNCED</span></small></div>
+      </div>
+
+      <details class="tile-yaml only-sidecar"><summary>Istio + IstioCNI YAML example</summary><pre><code># istio-system ns; both CRs are cluster-scoped (spec.namespace = where components run)
+apiVersion: sailoperator.io/v1
+kind: Istio
+metadata:
+  name: default
+spec:
+  namespace: istio-system
+  version: v1.31-latest   # vX.Y-latest auto-tracks patches; or pin v1.31.x
+  updateStrategy:
+    type: InPlace         # default; RevisionBased = revisioned canary
+---
+apiVersion: sailoperator.io/v1
+kind: IstioCNI            # create the istio-cni ns first
+metadata:
+  name: default
+spec:
+  namespace: istio-cni
+  version: v1.31-latest</code></pre></details>
+      <details class="tile-yaml only-ambient"><summary>Istio + IstioCNI + ZTunnel YAML example</summary><pre><code># CRs are cluster-scoped (spec.namespace = where components run)
+apiVersion: sailoperator.io/v1
+kind: Istio
+metadata:
+  name: default
+spec:
+  namespace: istio-system
+  version: v1.31-latest   # vX.Y-latest auto-tracks patches; or pin v1.31.x
+  profile: ambient
+  values:
+    pilot:
+      trustedZtunnelNamespace: ztunnel   # must match the ZTunnel namespace
+---
+apiVersion: sailoperator.io/v1
+kind: IstioCNI            # create the istio-cni ns first
+metadata:
+  name: default
+spec:
+  namespace: istio-cni
+  version: v1.31-latest
+  profile: ambient
+---
+apiVersion: sailoperator.io/v1
+kind: ZTunnel             # create the ztunnel ns first
+metadata:
+  name: default
+spec:
+  namespace: ztunnel
+  version: v1.31-latest   # same version as the control plane
+  profile: ambient</code></pre></details>
+      <p class="foot-note only-ambient" style="margin-top:8px">Ambient prerequisite: OVN-Kubernetes local gateway mode, <code>routingViaHost: true</code> in the Cluster Network Operator <code>gatewayConfig</code> · Gateway API CRDs (built into OCP 4.19+) · OCP 4.19+ and SM Operator 3.1.0+.</p>
+      <p class="foot-note" style="margin-top:8px">All sail CRs are cluster-scoped (Istio, IstioCNI, IstioRevision, IstioRevisionTag, ZTunnel). Docs examples pass <code>-n istio-system</code> anyway (no-op).</p>
+      <p class="foot-note" style="margin-top:10px">RHEL/RHCOS 10 nodes: set <code>values.global.nativeNftables: true</code> in the Istio and IstioCNI CRs.</p>
+      <p class="card-docs only-sidecar">SM 3.5 docs: <a href="https://docs.redhat.com/en/documentation/red_hat_openshift_service_mesh/3.5/install-ossm_about_istio_deployment" target="_blank" rel="noopener">Deploy a mesh in sidecar mode</a></p>
+      <p class="card-docs only-ambient">SM 3.5 docs: <a href="https://docs.redhat.com/en/documentation/red_hat_openshift_service_mesh/3.5/install-ossm_deploy_in_ambient_mode" target="_blank" rel="noopener">Deploy a mesh in ambient mode</a></p>
+    </section>
+
+    <section class="card upgrade-card">
+      <h2>Upgrade / update · moving the mesh</h2>
+      <p class="card-sub">Two dials, in order: the Operator, then the Istio CRs</p>
+      <div class="steps">
+        <div class="step"><span class="n">1</span><b>Update the Operator</b><small>OLM: channel <code>stable</code> (latest minor) or <code>stable-3.5</code> (3.5 patches only); minors = switch the channel. Approval: Automatic (default) or Manual → approve the update request</small></div>
+        <div class="pularrow">→</div>
+        <div class="step"><span class="n">2</span><b>Pick a strategy</b><small><span class="only-sidecar"><code>spec.updateStrategy.type</code>: InPlace (default) or RevisionBased (canary); set it before patching the version</span><span class="only-ambient"><code>spec.updateStrategy.type</code>: InPlace only; RevisionBased is not available for ambient (feature support tables: RevisionBased upgrades = NA); set it before patching the version</span></small></div>
+        <div class="pularrow">→</div>
+        <div class="step"><span class="n">3</span><b>Bump the mesh CRs</b><small><span class="only-sidecar"><code>oc patch istio &lt;name&gt; --type=merge -p '{"spec":{"version":"vX.Y.Z"}}'</code><br>Same for <code>IstioCNI</code> (+ <code>ZTunnel</code> in ambient)<br><code>oc explain istio.spec.version</code> lists what this Operator ships</span><span class="only-ambient"><code>oc patch istio &lt;name&gt; --type=merge -p '{"spec":{"version":"vX.Y.Z"}}'</code><br>Then <code>IstioCNI</code>, then <code>ZTunnel</code>, all at the same patch version (docs order: Istio → IstioCNI → ztunnel)<br><code>oc explain istio.spec.version</code> lists what this Operator ships</span></small></div>
+      </div>
+      <div class="meshwarn"><b>Updating the Operator does NOT update the mesh.</b> The mesh itself (istiod, IstioCNI and <span class="only-sidecar">every injected sidecar</span><span class="only-ambient">every ztunnel</span>) stays on the old version until step 3 changes <code>spec.version</code>. Only exception: InPlace + <code>vX.Y-latest</code> + Automatic approval also auto-rolls patches into the control plane.</div>
+      <div class="upg">
+        <div class="rev">
+          <h3>InPlace <span class="pill cur only-sidecar">DEFAULT</span><span class="pill cur only-ambient">ONLY MODE</span></h3>
+          <div class="vsteps">
+            <div class="vstep"><span class="n">4</span><div>Operator detects the version patch and replaces the one control plane in place<small><span class="only-sidecar">No extra revision; sidecars reconnect automatically; one minor at a time</span><span class="only-ambient">No extra revision; workload pods are not restarted; ztunnel rolls node-by-node (RollingUpdate); one minor at a time</span></small></div></div>
+            <div class="vstep"><span class="n">5</span><div><span class="only-sidecar"><code>oc rollout restart</code> the workloads and gateways</span><span class="only-ambient">No workload restart needed</span><small><span class="only-sidecar">Re-injects the new sidecar; verify with <code>oc get istio</code> (Healthy) + <code>istioctl proxy-status</code> (SYNCED)</span><span class="only-ambient">Workloads keep running behind ztunnel; verify with <code>oc get istio,ztunnel</code> (Healthy) + <code>istioctl proxy-status</code> (SYNCED)<br>Waypoints, if any: update after the control plane; check <code>istioctl proxy-status | grep waypoint</code> (SYNCED); keep within one minor</span></small></div></div>
+          </div>
+          <p class="card-docs only-sidecar">SM 3.5 docs: <a href="https://docs.redhat.com/en/documentation/red_hat_openshift_service_mesh/3.5/upgrade-ossm_updating_control_plane_inplace" target="_blank" rel="noopener">Upgrade with the InPlace strategy</a></p>
+          <p class="card-docs only-ambient">SM 3.5 docs: <a href="https://docs.redhat.com/en/documentation/red_hat_openshift_service_mesh/3.5/upgrade-ossm_about_update_strategies_in_ambient_mode" target="_blank" rel="noopener">Upgrade ambient components in the correct sequence</a> · <a href="https://docs.redhat.com/en/documentation/red_hat_openshift_service_mesh/3.5/upgrade-ossm_updating_ztunnel_proxy#ossm-updating-ztunnel-proxy" target="_blank" rel="noopener">Update the ztunnel proxy</a> · <a href="https://docs.redhat.com/en/documentation/red_hat_openshift_service_mesh/3.5/upgrade-ossm_updating_waypoint_proxies#ossm-updating-waypoint-proxies" target="_blank" rel="noopener">Update waypoint proxies</a></p>
+        </div>
+        <div class="rev only-sidecar">
+          <h3>RevisionBased <span class="pill new">CANARY</span></h3>
+          <div class="vsteps">
+            <div class="vstep"><span class="n">4</span><div>Operator detects the version patch and deploys the new control plane alongside the old<small>Creates IstioRevision <code>&lt;name&gt;-&lt;version&gt;</code>; two istiod pods, old one keeps serving sidecars (<code>oc get istiorevision</code>)</small></div></div>
+            <div class="vstep"><span class="n">5a</span><div>Relabel one test ns <code>istio.io/rev=&lt;B&gt;</code> + <code>oc rollout restart</code><small>Verify (<code>proxy-status</code>, smoke tests, mTLS), then ramp ns by ns · <a href="https://docs.redhat.com/en/documentation/red_hat_openshift_service_mesh/3.5/upgrade-ossm_updating_control_plane_revisionbased#updating-istio-control-plane-with-revisionbased" target="_blank" rel="noopener">Docs: relabeling procedure</a></small></div></div>
+            <div class="vstep"><span class="n">5b</span><div>Or use an IstioRevisionTag<small>Tag auto-points at the new revision; <code>istio-injection=enabled</code> namespaces move with it, no relabel; restart workloads once · <a href="https://docs.redhat.com/en/documentation/red_hat_openshift_service_mesh/3.5/upgrade-ossm_updating_control_plane_revisionbased#updating-istio-control-plane-with-revisionbased-istiorevisiontag" target="_blank" rel="noopener">Docs: IstioRevisionTag procedure</a></small></div></div>
+            <div class="vstep"><span class="n">6</span><div>Old revision auto-deletes after the grace period<small><code>inactiveRevisionDeletionGracePeriodSeconds</code>, default 30s; raise it for a real soak window</small></div></div>
+          </div>
+        </div>
+      </div>
+      <div class="skip only-sidecar"><b>Skip-version · n → n+2</b> <span style="color:var(--ink-2)">(e.g. SM 3.3 → 3.5)</span>
+        <ul>
+          <li>RevisionBased + IstioRevisionTag; InPlace and ambient cannot skip</li>
+          <li>One workload restart total; old and new control planes run side by side</li>
+          <li>Skip one minor per upgrade; repeat the procedure for bigger jumps</li>
+          <li>Raise <code>inactiveRevisionDeletionGracePeriodSeconds</code> before starting (default 30s)</li>
+          <li>Read the skipped release notes; check OCP version compat; the Operator itself cannot be downgraded (rollback = Istio + IstioCNI only)</li>
+          <li>Gateway API gateways pre-3.4 may stick on the old revision: <code>oc annotate gateway &lt;name&gt; -n &lt;ns&gt; nudge="$(date +%s)"</code></li>
+        </ul>
+        <p class="card-docs">SM 3.5 docs: <a href="https://docs.redhat.com/en/documentation/red_hat_openshift_service_mesh/3.5/upgrade-upgrade_two_versions_at_a_time" target="_blank" rel="noopener">Upgrade two versions at a time</a> · <a href="https://docs.redhat.com/en/documentation/red_hat_openshift_service_mesh/3.5/upgrade-upgrade_your_mesh_with_the_skip_version_method" target="_blank" rel="noopener">Upgrade with the skip-version method</a> · <a href="https://docs.redhat.com/en/documentation/red_hat_openshift_service_mesh/3.5/upgrade-roll_back_a_skip_version_upgrade" target="_blank" rel="noopener">Roll back a skip-version upgrade</a></p>
+      </div>
+      <div class="rollback only-sidecar"><b>Rollback:</b> RevisionBased: relabel ns back to <code>istio.io/rev=&lt;A&gt;</code> + <code>oc rollout restart</code>, but only while A still exists (see grace period); after A is gone, patch <code>spec.version</code> back down. InPlace has no side-by-side to fall back to: the control plane is already replaced, so rollback = patch version back + wait for istiod restart. Either way, gateways and workloads must be restarted to re-inject.</div>
+      <div class="rollback only-ambient"><b>Rollback:</b> Ambient mode is InPlace-only: no side-by-side to fall back to. Patch <code>spec.version</code> back down on Istio, IstioCNI and ZTunnel together and wait for the control plane and ztunnel to roll. Workload pods do not need a restart (no injected proxy). If waypoint proxies were updated, pin them back too; keep waypoints within one minor of the control plane.</div>
+    </section>
+    </div>
+
+    <!-- ============ right rail ============ -->
+    <aside class="rail">
+      <section class="card what">
+        <h2>Before you start</h2>
+        <ul class="tight">
+          <li>OpenShift <b>4.14+</b> (ambient needs <b>4.19+</b>), cluster-admin</li>
+          <li>No Service Mesh 2 in the same cluster (conflicts)</li>
+          <li>Decide entry path: Route → ingress gateway (gateway injection), or Gateway API</li>
+          <li>Decide: sidecar (default) or ambient (core GA in SM 3.2, TP in 3.1)</li>
+          <li>Observability is separate: Kiali / Tempo / UWM installed yourself</li>
+          <li class="only-ambient">Ambient extras: OCP 4.19+ · SM Operator 3.1.0+ · Gateway API CRDs (built into OCP 4.19+) · OVN-Kubernetes local gateway mode (<code>routingViaHost: true</code>)</li>
+        </ul>
+      </section>
+
+      <section class="card">
+        <h2>Upgrade rules</h2>
+        <table class="blocks">
+          <tr><td>Patch</td><td><span class="only-sidecar">InPlace; automatic if <code>vX.Y-latest</code> + Automatic approval; restart workloads after</span><span class="only-ambient">InPlace; automatic if <code>vX.Y-latest</code> + Automatic approval; no workload restart</span></td></tr>
+          <tr><td>Minor</td><td>InPlace one minor at a time, or RevisionBased canary (sidecar)</td></tr>
+          <tr><td>Skip-version</td><td>RevisionBased + IstioRevisionTag, sidecar mode only; InPlace cannot</td></tr>
+          <tr><td>Ambient</td><td>InPlace only; RevisionBased not available (NA); patch Istio → IstioCNI → ZTunnel in order; workload pods are not restarted</td></tr>
+          <tr><td>Channels</td><td><code>stable</code> = latest minor · <code>stable-3.5</code> = 3.5 patches only; moving minors = switch channel manually</td></tr>
+          <tr><td>Operator ≠ istiod</td><td>Operator upgrade does NOT bump the control plane; <code>spec.version</code> must change (or use <code>vX.Y-latest</code>)</td></tr>
+          <tr><td>CNI</td><td>Update <code>IstioCNI</code> to match the control plane, sidecar and ambient both</td></tr>
+        </table>
+      </section>
+
+      <section class="card">
+        <h2>Top failures &amp; where to look</h2>
+        <table class="blocks fail">
+          <tr><td>Pods not meshed</td><td><span class="only-sidecar">Namespace missing <code>istio.io/rev</code> label, or pod has <code>sidecar.istio.io/inject: "false"</code></span><span class="only-ambient">Namespace missing <code>istio.io/dataplane-mode=ambient</code> label</span></td></tr>
+          <tr><td>Istio CR stuck</td><td><code>oc get istio -o yaml</code>: look at <code>status.conditions</code>; <code>oc get istiorevision</code> for per-revision state</td></tr>
+          <tr><td>CNI missing node</td><td>Taints / no schedulable nodes: <code>oc get ds -o wide</code>, tolerate before blaming istiod</td></tr>
+          <tr><td>Webhook errors</td><td>Stale <code>MutatingWebhookConfiguration</code>/<code>ValidatingWebhookConfiguration</code> after partial uninstall</td></tr>
+          <tr><td>STALE proxies</td><td>Envoy and istiod can't reach each other: network policy / mTLS mode mismatch</td></tr>
+          <tr class="only-sidecar"><td>Mixed revisions</td><td>Two istiod revisions thinking they own one ns: typo in <code>istio.io/rev</code></td></tr>
+          <tr class="only-sidecar"><td>Canary rollback fails</td><td>Old revision already pruned: grace period expired (RevisionBased step 6)</td></tr>
+          <tr class="only-ambient"><td>ztunnel version drift</td><td>ZTunnel CR on a different version than Istio/IstioCNI: <code>oc get ztunnel -o yaml</code> → <code>spec.version</code>; patch all three CRs in the same change</td></tr>
+          <tr class="only-ambient"><td>Long-lived TCP drops</td><td>ztunnel roll force-terminates connections after <code>terminationGracePeriodSeconds</code> (default 30s): raise it in the ZTunnel CR, or cordon/drain nodes before upgrading ztunnel</td></tr>
+        </table>
+      </section>
+    </aside>
+  </div>
+
+  <!-- ============ footer ============ -->
+  <footer class="card ports">
+    <h2>Commands worth memorizing</h2>
+    <div class="portrow">
+      <span class="port">Operators: <b>oc get csv</b></span>
+      <span class="port">Mesh + status: <b>oc get istio</b></span>
+      <span class="port">Tags: <b>oc get istiorevisiontag</b></span>
+      <span class="port">Revisions: <b>oc get istiorevision</b></span>
+      <span class="port">CNI: <b>oc get istiocni</b></span>
+      <span class="port only-sidecar">Mesh attach: <b>oc label ns x istio.io/rev=y</b></span>
+      <span class="port only-ambient">Mesh attach: <b>oc label ns x istio.io/dataplane-mode=ambient</b></span>
+      <span class="port only-sidecar">Re-inject: <b>oc rollout restart deploy</b></span>
+      <span class="port only-ambient">ZTunnel: <b>oc get ztunnel</b></span>
+      <span class="port">Sync state: <b>istioctl proxy-status</b></span>
+      <span class="port">Misconfig lint: <b>istioctl analyze -A</b></span>
+      <span class="port">Supported versions: <b>oc explain istio.spec.version</b></span>
+    </div>
+    <p class="foot-note">Workloads get mTLS automatically (sidecars, or ztunnel in ambient) · Mesh-wide default <b>PERMISSIVE</b> until a <code>PeerAuthentication</code> sets <code>STRICT</code> · Unlabeled namespaces bypass the mesh · Doc-checked 2026-12-29 vs SM 3.5 (links per card) · Fields shift per minor, trust your release's chapters.</p>
+  </footer>
+
+  <!-- ============ prev / next topic ============ -->
+  <nav class="prevnext" aria-label="Series navigation">
+    <a class="pn" href="../architecture/architecture.html"><span class="pn-dir">← PREVIOUS</span><span class="pn-name">Architecture</span></a>
+    <a class="pn pn-next" href="../sidecar-vs-ambient/sidecar-vs-ambient.html"><span class="pn-dir">NEXT →</span><span class="pn-name">Sidecar vs ambient</span></a>
+  </nav>
+</main>
+
+<script>
+  // mesh mode toggle (sidecar vs ambient)
+  document.querySelectorAll('.mode-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      document.body.dataset.mode = btn.dataset.mode;
+      document.querySelectorAll('.mode-btn').forEach(b => {
+        b.classList.toggle('is-active', b === btn);
+        b.setAttribute('aria-pressed', b === btn ? 'true' : 'false');
+      });
+    });
+  });
+  // theme toggle (wins over OS preference)
+  const root = document.documentElement;
+  document.getElementById('themeBtn').addEventListener('click', () => {
+    const cur = root.dataset.theme ||
+      (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+    root.dataset.theme = cur === 'dark' ? 'light' : 'dark';
+  });
+</script>
+</body>
+</html>
